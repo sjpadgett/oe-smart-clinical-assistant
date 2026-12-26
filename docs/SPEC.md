@@ -1,6 +1,6 @@
 # OpenEMR SMART Clinical Assistant: v1 spec
 
-**Status:** approved 2026-12-26. Step 1 built.
+**Status:** approved 2026-12-26. Step 1 built and launched from a real chart.
 **Repository:** `sjpadgett/oe-smart-clinical-assistant` (standalone, GPL-3.0)
 
 ## 1. Goal
@@ -83,7 +83,8 @@ Results corrected or marked entered-in-error follow their latest status and rais
 ## 5. Safety requirements
 
 1. **Never show a gap as a negative.** "None recorded" appears only after a successful, complete
-   load. Otherwise the section says "Could not load" or "Not authorized".
+   load. Otherwise the section says "Could not load" or "Not authorized". A search limited by date
+   says "None dated since…" and warns that undated records are not included.
 2. **One patient per launch.** The patient comes only from the token response. Every returned record
    is checked against that patient, and a mismatch is discarded and reported.
 3. **Partial data is labelled** wherever it is used, including in the review list.
@@ -129,6 +130,8 @@ Standalone launch replaces `launch` with `launch/patient`.
 
 - Most of these ignore `_count` and return everything that matches. Trends default to two years,
   using `date`; older results load on request.
+- **Undated records:** OpenEMR leaves records with no date out of a search by `date`. Lab results and
+  reports can have no report date, so they can be missed. The app says so; it does not load them.
 - `/metadata` decides which sections are offered, and the granted scopes decide which are requested.
 - Results are kept in the server session, which means patient data in session files on disk. They are
   deleted when the token expires, and the install guide requires a private session folder. **Refresh**
@@ -190,8 +193,15 @@ as `predictive`. This is an engineering reading, not a compliance opinion.
 4. **Timeline**
 5. **Hardening:** large chart, permissions, install guide
 
-Step 1 includes a check of every request in section 6 against `openemr-dev`. The table comes from
-reading the code, so that check may change it.
+**Live check, 2026-12-26, `openemr-dev`, one test patient launched from the chart:** all ten searches
+were accepted, in about one second.
+
+| Result | Records |
+|---|---|
+| Returned records, all confirmed as the patient's | Encounters, conditions, vitals, medications, tasks, questionnaire responses |
+| Returned none, so not yet proven with real data | Labs, allergies, diagnostic reports, referrals |
+
+The second group needs a patient who has those records. Labs must be checked before step 2 is finished.
 
 ## 11. Decisions
 

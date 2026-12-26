@@ -40,11 +40,14 @@ final class Section
         return $this->status === LoadStatus::Loaded;
     }
 
-    /** What to say when there is nothing to list. */
+    /**
+     * What to say when there is nothing to list. A dated search can't find a record that has no
+     * date, so it only says that none is dated in the period.
+     */
     public function emptyText(): string
     {
         return match ($this->status) {
-            LoadStatus::Loaded => $this->since === null ? 'None recorded' : 'None recorded since ' . $this->since,
+            LoadStatus::Loaded => $this->since === null ? 'None recorded' : 'None dated since ' . $this->since,
             LoadStatus::Partial => 'Incomplete: there may be records that are not shown',
             LoadStatus::Failed, LoadStatus::NotAuthorized, LoadStatus::Unsupported => $this->status->label(),
         };

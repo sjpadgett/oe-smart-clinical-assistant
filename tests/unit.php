@@ -64,7 +64,7 @@ foreach (LoadStatus::cases() as $status) {
     $says = str_contains((new Section($status))->emptyText(), 'None recorded');
     $check("section: \"None recorded\" only when loaded ({$status->value})", $says === ($status === LoadStatus::Loaded));
 }
-$check('section: says how far back it looked', (new Section(LoadStatus::Loaded, since: '2024-12-26'))->emptyText() === 'None recorded since 2024-12-26');
+$check('section: a dated search claims only dated records', (new Section(LoadStatus::Loaded, since: '2024-12-26'))->emptyText() === 'None dated since 2024-12-26');
 $section = new Section(LoadStatus::Partial, [['id' => 'a']], ['why'], 2, '2024-12-26');
 $check('section: survives the session', Section::fromArray($section->toArray()) == $section);
 $check('section: unreadable data is a failure', Section::fromArray([])->status === LoadStatus::Failed);

@@ -102,6 +102,7 @@ $check('never shows the SSN', !str_contains($page['body'], '999-00-1111'));
 $check('token is not in the page', !str_contains($page['body'] . $page['headers'], 'token-pat-ok'));
 $check('says everything loaded', str_contains($page['body'], 'Every kind of record loaded'));
 $check('empty and complete says none recorded', str_contains($row($page['body'], 'Allergies'), 'None recorded'));
+$check('says undated records are not included', str_contains($page['body'], 'records without a date are not included'));
 $check('follows a query-only next link', str_contains($row($page['body'], 'Tasks'), '<td>2</td>'));
 $check('reloads when the sign-in ends', preg_match('/^Refresh: \d+/mi', $page['headers']) === 1);
 $check('is not cached', str_contains($page['headers'], 'no-store'));

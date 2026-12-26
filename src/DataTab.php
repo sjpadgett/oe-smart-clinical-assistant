@@ -38,6 +38,6 @@ final class DataTab
                 . '<td>' . h(implode(' ', $section->problems)) . '</td></tr>';
         }
 
-        return $html . '</tbody></table>';
+        return $html . '</tbody></table><p>Where a period starts with "Since", records without a date are not included. Check the chart for those.</p>';
     }
 }
