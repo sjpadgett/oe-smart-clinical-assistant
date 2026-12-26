@@ -14,11 +14,11 @@ and where it's going, and [docs/SPEC.md](docs/SPEC.md) for the version 1 specifi
 - The **Briefing** tab: what changed since the last encounter, or in a period you choose. **Items to review**
   lists flagged labs, referrals open too long (30 days unless you change `referral_days`), overdue tasks and
   records that didn't load. Each item names its rule and links to its record
+- The **Timeline** tab: encounters, reports, prescriptions, problems, referrals and questionnaires in one list,
+  newest first, with a filter by type. Records without a full date are listed apart
 - The **Results** tab: labs and vital signs by test and unit, with charts, the change since the last
   value, and a link to each source record. It shows two years until you press **Load all dates**
 - The **Data** tab: which kinds of records loaded, and which failed, were incomplete or weren't allowed
-
-The Timeline tab comes next.
 
 ### Known issue
 

@@ -56,7 +56,8 @@ encounter, or when encounters didn't fully load, the tab shows 90 days and says 
 
 ### 3.2 Timeline
 Encounters, lab reports, prescriptions, problems, referrals and questionnaires, newest first, with a
-filter by type. Undated records are listed separately, not hidden.
+filter by type. Undated records are listed separately, not hidden. Each date says what it is: a
+prescription's is when it was added, a problem's when it was recorded, a report's when it was reported.
 
 ### 3.3 Results
 Labs grouped by LOINC code and unit, with a table and line chart. Vitals the same way.

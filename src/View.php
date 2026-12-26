@@ -54,7 +54,7 @@ final class View
     {
         $patient = PatientHeader::from($chart->patient, $now);
         $links = '';
-        foreach (['briefing' => 'Briefing', 'results' => 'Results', 'data' => 'Data'] as $key => $label) {
+        foreach (['briefing' => 'Briefing', 'timeline' => 'Timeline', 'results' => 'Results', 'data' => 'Data'] as $key => $label) {
             $links .= '<a href="index.php?' . h(http_build_query(['lid' => $launch->id, 'tab' => $key])) . '"'
                 . ($key === $tab ? ' aria-current="page"' : '') . '>' . $label . '</a>';
         }

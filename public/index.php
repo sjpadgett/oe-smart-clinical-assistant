@@ -28,6 +28,7 @@ use OpenEMR\ClinicalAssistant\Period;
 use OpenEMR\ClinicalAssistant\ResultsTab;
 use OpenEMR\ClinicalAssistant\Session;
 use OpenEMR\ClinicalAssistant\SourceTab;
+use OpenEMR\ClinicalAssistant\TimelineTab;
 use OpenEMR\ClinicalAssistant\View;
 
 const ENDED = 'This session has ended, so the patient\'s data is no longer shown. Open the app again from the chart.';
@@ -60,9 +61,14 @@ if ($chart === null) {
 header('Refresh: ' . max(1, $launch->expiresAt - time() + 1));
 $now = (new DateTimeImmutable())->setTimezone(new DateTimeZone(Config::timezone()));
 $asked = static fn(string $name): string => is_string($_GET[$name] ?? null) ? $_GET[$name] : '';
-$tab = in_array($asked('tab'), ['results', 'data', 'source'], true) ? $asked('tab') : 'briefing';
-$query = $tab === 'briefing' ? array_filter(['period' => $asked('period'), 'from' => $asked('from')], static fn(string $value): bool => $value !== '') : [];
+$tab = in_array($asked('tab'), ['timeline', 'results', 'data', 'source'], true) ? $asked('tab') : 'briefing';
+$query = array_filter(match ($tab) {
+    'briefing' => ['period' => $asked('period'), 'from' => $asked('from')],
+    'timeline' => ['type' => $asked('type')],
+    default => [],
+}, static fn(string $value): bool => $value !== '');
 [$title, $content] = match ($tab) {
+    'timeline' => ['Timeline', TimelineTab::render($chart, $launch, $asked('type'))],
     'results' => ['Results', ResultsTab::render($chart, $launch)],
     'source' => ['Source record', SourceTab::render($chart, $asked('id'))],
     'data' => ['Data', DataTab::render($chart)],

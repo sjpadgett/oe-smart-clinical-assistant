@@ -218,6 +218,23 @@ $faulty = $http(str_replace('tab=data', 'tab=briefing', $faultsUrl))['body'];
 $check('briefing: what failed is an item and never "none"', substr_count($part($faulty, 'Items to review'), 'R5: ') === 9 && !str_contains($part($faulty, 'Allergies'), 'None')
     && str_contains($faulty, 'encounters did not fully load'));
 
+$timeline = $view('tab=timeline');
+$order = array_map(static fn(string $id): int|false => strpos($timeline, "id={$id}\""), ['q-in', 'dr-1', 'm-new', 'c-new', 'r-open', 'enc-1', 'c-old', 'q-undated']);
+$sorted = $order;
+sort($sorted);
+$check('timeline: every kind, newest first, undated last', !in_array(false, $order, true) && $order === $sorted);
+$apart = $part($timeline, 'Without a full date');
+$check('timeline: undated records are listed apart', str_contains($apart, 'id=q-undated') && str_contains($apart, 'id=c-gone') && !str_contains($apart, 'id=q-in'));
+$check('timeline: says the reports are limited to a period', str_contains($timeline, 'Diagnostic reports are loaded only from'));
+$check('timeline: encounter status is not shown', !str_contains($timeline, 'finished'));
+$only = $view('tab=timeline&type=referrals');
+$check('timeline: filter by type', str_contains($only, 'id=r-open') && !str_contains($only, 'id=enc-1') && str_contains($only, 'aria-current="true">Referrals (1)'));
+$again = $http("{$app}/refresh.php", ['tab' => 'timeline', 'type' => 'referrals'] + $fields, 'three')['body'];
+$check('timeline: refresh keeps the filter', str_contains($again, 'aria-current="true">Referrals'));
+$check('timeline: an unknown filter shows everything', str_contains($view('tab=timeline&type=tasks'), 'aria-current="true">All'));
+$missing = $http(str_replace('tab=data', 'tab=timeline&type=encounters', $faultsUrl))['body'];
+$check('timeline: a failed load is not an empty one', str_contains($missing, 'Encounters: Not authorized') && !str_contains($missing, 'None recorded'));
+
 $wrong = $launch('pat-wrong');
 $check('refuses a different patient', $wrong['status'] === 502 && !str_contains($wrong['body'], 'pat-other') && !str_contains($wrong['body'], 'MRN-7'));
 $check('refuses a launch with no patient', $launch('none')['status'] === 400);

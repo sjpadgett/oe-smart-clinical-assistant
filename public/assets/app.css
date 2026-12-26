@@ -39,6 +39,7 @@ input { font: inherit; padding: .2rem .4rem; border: 1px solid #8494a3; border-r
 .level.high { color: #fff; background: #a3271b; border-color: #a3271b; }
 .level.medium { color: #6b3a00; background: #fff0cc; border-color: #b26a00; }
 .mark { color: #1f5f99; background: #eaf2f9; border-color: #1f5f99; }
+.year th { background: #eef2f5; }
 h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
 h3 { font-size: 1rem; margin: 0; }
 h3 .type { display: inline; margin-left: .5rem; }
@@ -63,3 +64,5 @@ pre { padding: 1rem; overflow-x: auto; background: #fff; border: 1px solid #dde3
   tr, th, td { display: block; border: 0; padding: .15rem .75rem; }
   tr { padding: .5rem 0; border-bottom: 1px solid #dde3e8; }
 }
+table + h3 { margin-top: 1rem; }
+table + details { margin-top: .75rem; }
