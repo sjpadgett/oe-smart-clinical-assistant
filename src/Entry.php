@@ -98,8 +98,7 @@ final class Entry
             ],
             'allergies' => [...self::allergy($record), Fhir::text($record, 'recordedDate')],
             'reports' => [
-                Fhir::first(Fhir::concept($record['code'] ?? null), Fhir::concept(Fhir::items($record, 'category')[0] ?? null), 'Unnamed report'),
-                [Fhir::concept(Fhir::items($record, 'category')[0] ?? null)],
+                ...self::report($record),
                 Fhir::first(Fhir::text($record, 'effectiveDateTime'), Fhir::text($record, 'issued')),
             ],
             'referrals' => [
@@ -191,6 +190,25 @@ final class Entry
                 self::labelled('Reaction', Fhir::concept($reaction)),
                 self::labelled('Criticality', Fhir::text($record, 'criticality')),
             ],
+        ];
+    }
+
+    /**
+     * A report often has no code, so the tests in it say what it is.
+     *
+     * @param array<mixed> $record
+     * @return array{string, list<string>}
+     */
+    private static function report(array $record): array
+    {
+        $code = Fhir::concept($record['code'] ?? null);
+        $category = Fhir::concept(Fhir::items($record, 'category')[0] ?? null);
+        $tests = array_map(static fn(array $result): string => Fhir::text($result, 'display'), Fhir::items($record, 'result'));
+        $tests = array_filter(array_unique($tests), static fn(string $test): bool => $test !== '');
+
+        return [
+            Fhir::first($code, $category, 'Unnamed report'),
+            [$code === '' ? '' : $category, self::labelled('Tests', implode(', ', $tests))],
         ];
     }
 

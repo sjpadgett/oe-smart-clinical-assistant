@@ -23,6 +23,7 @@ return [
     'verify_tls' => true,
 
     // For the times shown on the page, for example 'America/New_York'. Empty uses PHP's setting.
+    // Use the same zone as OpenEMR, or times can be an hour out across a clock change.
     'timezone' => '',
 
     // Days a referral may stay open before the Briefing lists it for review.

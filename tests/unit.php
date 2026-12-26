@@ -96,6 +96,9 @@ $check('launch: scope defaults to what was asked', (Launch::fromToken(['access_t
 
 $check('date: shown in the configured zone', Fhir::when('2026-12-01T02:30:00+00:00')[1] === '2026-11-30 21:30');
 $check('date: a midnight is a date without a time', Fhir::when('2026-12-01T05:00:00+00:00')[1] === '2026-12-01');
+$check('date: a summer time sent with the winter offset', Fhir::when('2026-07-14T14:00:00-05:00', $now) === [strtotime('2026-07-14T18:00:00Z'), '2026-07-14 14:00']);
+$check('date: a winter date sent with the summer offset', Fhir::when('2026-01-10T00:00:00-04:00', (int)strtotime('2026-07-01T12:00:00Z'))[1] === '2026-01-10');
+$check('date: a correct offset is left alone', Fhir::when('2026-07-14T14:00:00-04:00', $now)[1] === '2026-07-14 14:00');
 $check('date: a partial date is shown, not placed', Fhir::when('2026-12') === [null, '2026-12']);
 $unknown = ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/data-absent-reason', 'code' => 'unknown', 'display' => 'Unknown']]];
 $check('concept: an unknown code is not a name', Fhir::concept($unknown) === '');
@@ -151,6 +154,8 @@ $allergy = $entry('allergies', ['text' => ['div' => "<div xmlns='http://www.w3.o
 $check('entry: an uncoded allergy keeps its own title', $allergy->name === 'Bee & wasp stings');
 $coded = $entry('allergies', ['text' => ['div' => '<div>PCN</div>'], 'code' => ['coding' => [['system' => 'x', 'code' => '1', 'display' => 'Penicillin']]]]);
 $check('entry: a coded one shows both names', $coded->name === 'Penicillin' && str_contains($coded->detail, 'Recorded as: PCN'));
+$report = $entry('reports', ['category' => [['text' => 'Laboratory']], 'result' => [['display' => 'INR'], ['display' => 'Glucose'], ['display' => 'Glucose'], []]]);
+$check('entry: a report without a code lists its tests', $report->name === 'Laboratory' && $report->detail === 'Tests: INR, Glucose');
 $modified = static fn(string $at): ?int => $entry('medications', ['meta' => ['lastUpdated' => $at]])->updated;
 $check('entry: the time of the request is not a modified date', $modified('2026-12-26T12:00:01+00:00') === null && $modified('2026-12-20T12:00:00+00:00') !== null);
 $check('entry: a refuted problem is void', $entry('conditions', ['verificationStatus' => ['coding' => [['code' => 'refuted']]]])->isVoid());

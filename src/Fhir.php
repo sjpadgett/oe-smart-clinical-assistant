@@ -76,10 +76,15 @@ final class Fhir
     }
 
     /**
+     * OpenEMR writes a stored local time with the offset in force today, not on that date, so a summer time
+     * read in winter is an hour out, and a winter date read in summer falls on the day before. When a time
+     * has today's offset but its own date had another, the clock time is what was stored.
+     *
+     * @param int|null $now for tests
      * @return array{int|null, string} when it was and how to show it. The time is null unless the whole
      *     date was sent; whatever was sent is still shown.
      */
-    public static function when(string $sent): array
+    public static function when(string $sent, ?int $now = null): array
     {
         $zone = new DateTimeZone(Config::timezone());
         $dateOnly = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sent) === 1;
@@ -87,7 +92,12 @@ final class Fhir
             return [null, $sent];
         }
         try {
-            $time = (new DateTimeImmutable($sent, $zone))->setTimezone($zone);
+            $time = new DateTimeImmutable($sent, $zone);
+            $offset = $time->getOffset();
+            if ($offset === $zone->getOffset(new DateTimeImmutable('@' . ($now ?? time()))) && $offset !== $zone->getOffset($time)) {
+                $time = new DateTimeImmutable($time->format('Y-m-d H:i:s'), $zone);
+            }
+            $time = $time->setTimezone($zone);
         } catch (Exception) {
             return [null, $sent];
         }

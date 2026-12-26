@@ -164,6 +164,11 @@ Standalone launch replaces `launch` with `launch/patient`.
 - **Medication end dates:** OpenEMR sends `completed` for an active medication with any end date, even a
   future one, and doesn't send the date. The app lists these apart, as "may still be in use".
 - **Allergy names:** an allergy without a code has its name only in the narrative, so the app reads it there.
+- **Dates across a clock change:** OpenEMR writes a stored time with today's UTC offset, not the one in force
+  on that date (`UtilsService::getLocalDateAsUTC`). The app puts the stored clock time back, which needs
+  `timezone` in `config.php` to be OpenEMR's zone.
+- **Reports:** a lab report is sent only when its order has `laboratory_test` in `procedure_order_title`, as the
+  order form saves it. Imported or scripted orders may not, so their results load without a report.
 - **Allergy dates:** OpenEMR sends none, so allergies are never marked new.
 
 ## 7. Design
