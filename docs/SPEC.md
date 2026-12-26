@@ -234,6 +234,12 @@ succeeded, every tab, Timeline filter and source link opened, there were no PHP 
 **Close** button worked. The user compared the pages and found them right. Whether this patient has labs,
 allergies, reports or referrals wasn't confirmed, so the second group above still stands.
 
+**Third live check, 2026-12-26, three made-up patients with test records:** four launches in Firefox, all ten
+searches succeeded each time, no PHP errors, and **Close** worked. The user found the pages right. Labs,
+allergies, reports and referrals are now proven with records entered straight into the database, not yet with
+ones entered in OpenEMR's screens. **Load all dates** wasn't used, so older and undated labs were checked
+only outside the browser.
+
 ## 11. Decisions
 
 | # | Question | Decision |
