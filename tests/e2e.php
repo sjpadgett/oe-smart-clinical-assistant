@@ -39,7 +39,7 @@ $start = static fn(array $command, string $name) => proc_open(
     $environment
 );
 $servers = [
-    $start(['-d', "session.save_path={$work}/sessions", '-S', "127.0.0.1:{$appPort}", '-t', 'public'], 'app'),
+    $start(['-d', 'error_reporting=-1', '-d', 'log_errors=1', '-d', "session.save_path={$work}/sessions", '-S', "127.0.0.1:{$appPort}", '-t', 'public'], 'app'),
     $start(['-S', "127.0.0.1:{$ehrPort}", 'tests/mock/ehr.php'], 'ehr'),
 ];
 register_shutdown_function(static function () use ($servers, $work): void {
@@ -211,7 +211,9 @@ $check('labs are searched by patient, category and date', $labs['patient'] === '
 $access = (string)file_get_contents("{$work}/access.log");
 $check('access log names the user and outcomes', str_contains($access, 'Practitioner/dr-1') && str_contains($access, '"labs":"partial"'));
 $check('access log has no patient, token or launch id', !preg_match('/pat-|token-|MRN|' . preg_quote((string)$query['lid'], '/') . '/', $access));
-$check('no PHP errors', !preg_match('/(Warning|Notice|Deprecated|Fatal error|Uncaught)/', (string)file_get_contents("{$work}/app.log")));
+$errors = preg_grep('/(Warning|Notice|Deprecated|Fatal error|Uncaught)/', file("{$work}/app.log", FILE_IGNORE_NEW_LINES) ?: []) ?: [];
+$check('no PHP errors', $errors === []);
+echo implode("\n", array_slice($errors, 0, 10)), $errors === [] ? '' : "\n";
 
 echo $failures === 0 ? "All passed\n" : "{$failures} failed\n";
 exit($failures === 0 ? 0 : 1);
