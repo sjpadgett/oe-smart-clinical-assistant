@@ -224,6 +224,11 @@ were accepted, in about one second.
 
 The second group needs a patient who has those records. Labs must be checked before step 2 is finished.
 
+**Second live check, 2026-12-26, all tabs:** launched twice from the chart in Firefox. All ten searches
+succeeded, every tab, Timeline filter and source link opened, there were no PHP errors, and the app's
+**Close** button worked. The user compared the pages and found them right. Whether this patient has labs,
+allergies, reports or referrals wasn't confirmed, so the second group above still stands.
+
 ## 11. Decisions
 
 | # | Question | Decision |
