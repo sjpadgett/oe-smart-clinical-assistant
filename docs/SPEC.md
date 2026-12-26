@@ -1,0 +1,204 @@
+# OpenEMR SMART Clinical Assistant: v1 spec
+
+**Status:** approved 2026-12-26. Step 1 built.
+**Repository:** `sjpadgett/oe-smart-clinical-assistant` (standalone, GPL-3.0)
+
+## 1. Goal
+
+A clinician opens the app from a patient's chart and sees, on one page, what changed since the last
+visit and what still needs attention. Every statement links to the record it came from.
+
+v1 is read-only, uses fixed rules, and has no AI.
+
+**v1 succeeds if** a clinician can prepare for a follow-up visit from the app without opening the
+chart's separate lab, medication, referral and encounter screens, except to check a source.
+
+## 2. Scope
+
+| In v1 | Not in v1 |
+|---|---|
+| Launch from the chart, plus standalone launch with OpenEMR's patient picker | Following patient changes in OpenEMR (FHIRcast) |
+| Briefing for a chosen period | AI summaries, "ask the chart", note drafting |
+| Items to review | Drug interaction or duplicate-therapy checks |
+| Timeline | Writing anything to the chart |
+| Lab and vitals trends | Patient-facing use |
+| Link from each item to its source data | Documents, immunizations, procedures, care plans, goals |
+
+## 3. Screens
+
+One page with a fixed header and four tabs.
+
+**Header:** name, date of birth, age, sex, MRN, time the data was loaded, **Refresh**, and
+"Locked to this patient. To change patients, launch again from the chart." Always shown, even when
+OpenEMR says it is already showing a patient banner, because the app may be on a second monitor.
+
+### 3.1 Briefing (default tab)
+Period: **since last encounter** (default), 30 days, 90 days, 1 year, custom.
+
+- Last encounter: date, type, reason
+- Items to review (section 4)
+- Active problems, with those recorded in the period marked **new**
+- Active medications, with those in the period marked **new**, **stopped** or **modified**
+- Allergies
+- Lab results in the period, flagged results first
+- Latest vitals with the previous value
+- Open referrals and tasks
+- Questionnaires completed in the period
+
+"Last encounter" is the most recent one before the encounter passed at launch. If none was passed, it
+is the most recent one before today. The header of the section states the date used.
+
+### 3.2 Timeline
+Encounters, lab reports, prescriptions, problems, referrals and questionnaires, newest first, with a
+filter by type. Undated records are listed separately, not hidden.
+
+### 3.3 Results
+Labs grouped by LOINC code and unit, with a table and line chart. Vitals the same way.
+
+- Values are compared only when the code **and** unit match. v1 does no unit conversion.
+- Results without a LOINC code are listed but not trended.
+- Text results are listed, not charted.
+- The lab's own flag is shown as sent. The app never works out "abnormal" from a range.
+- Change is shown as a number and direction, never as "better" or "worse".
+
+### 3.4 Data
+What was requested, what loaded, what failed and what wasn't authorized, by record type.
+
+## 4. Review rules
+
+Each item shows the rule that raised it, the source record and its date. Rules only report recorded
+facts; none recommends treatment.
+
+| ID | Level | Raised when |
+|---|---|---|
+| R1 | High | A lab result in the period is flagged `HH` or `LL` |
+| R2 | Medium | A lab result in the period is flagged `H`, `L` or `A` |
+| R3 | Medium | A referral is still `active` more than 30 days after its date (days configurable) |
+| R4 | Medium | An open task is past its due date |
+| R5 | Info | A record type failed to load or wasn't authorized |
+
+R3 wording: "No reply or completion is recorded in OpenEMR." It must not say the visit didn't happen.
+Results corrected or marked entered-in-error follow their latest status and raise nothing when void.
+
+## 5. Safety requirements
+
+1. **Never show a gap as a negative.** "None recorded" appears only after a successful, complete
+   load. Otherwise the section says "Could not load" or "Not authorized".
+2. **One patient per launch.** The patient comes only from the token response. Every returned record
+   is checked against that patient, and a mismatch is discarded and reported.
+3. **Partial data is labelled** wherever it is used, including in the review list.
+4. **No interpretation.** Values, flags and statuses are shown as recorded.
+5. Every page says "Check the source record before acting."
+
+## 6. OpenEMR interface
+
+### Launch and scopes
+SMART EHR launch: authorization code, PKCE S256, confidential client. Read-only scopes:
+
+```
+openid fhirUser launch
+user/Patient.rs user/Encounter.rs user/Condition.rs user/Observation.rs
+user/MedicationRequest.rs user/AllergyIntolerance.rs user/DiagnosticReport.rs
+user/ServiceRequest.rs user/Task.rs user/QuestionnaireResponse.rs
+```
+
+Standalone launch replaces `launch` with `launch/patient`.
+
+- `user/` scopes let the token read any patient the clinician can. OpenEMR's scopes therefore don't
+  enforce the patient lock: **the app must** (safety requirement 2).
+- OpenEMR also applies the clinician's own permissions, so sections can differ by user. Encounters
+  need a different permission (`encounters / auth_a`) from most clinical data (`patients / med`).
+- Access tokens last one hour. v1 doesn't request a refresh token; when the token expires, the app
+  hides the patient's data and asks for a new launch.
+
+### Data requests
+
+| Resource | Request | Notes |
+|---|---|---|
+| Patient | read by id | |
+| Encounter | `patient`, `date` | |
+| Condition | `patient` | Active and new are worked out in the app |
+| Observation, labs | `patient`, `category=laboratory`, `date` | `date` searches the lab **report** date |
+| Observation, vitals | `patient`, `category=vital-signs`, `date` | |
+| MedicationRequest | `patient` | Current state only; earlier doses aren't available |
+| AllergyIntolerance | `patient` | |
+| DiagnosticReport | `patient`, `date` | Lab reports for the timeline |
+| ServiceRequest | `patient`, referral category | Has working paging |
+| Task | `patient` | Has working paging |
+| QuestionnaireResponse | `patient` | |
+
+- Most of these ignore `_count` and return everything that matches. Trends default to two years,
+  using `date`; older results load on request.
+- `/metadata` decides which sections are offered, and the granted scopes decide which are requested.
+- Results are kept in the server session, which means patient data in session files on disk. They are
+  deleted when the token expires, and the install guide requires a private session folder. **Refresh**
+  reloads them.
+
+### Known OpenEMR limits
+- **Reference ranges:** only ranges like `4.0-5.6` reach FHIR. `>60`, `<5.7` and `0-5` are lost
+  (`FhirObservationLaboratoryService.php:265`). Until fixed in core, the app shows "Range not
+  supplied by the API", not "no range".
+- **Encounter status:** every encounter is sent as `finished`, so the app does not show encounter status.
+- **Medication changes:** "modified" means the record changed, and may not mean a dose change. The
+  app says "record modified".
+
+## 7. Design
+
+Start from `oe-smart-questionnaire`: copy its launch, session, HTTP, FHIR read, registration and
+security-header code, and drop its write and patient sign-in paths. Keep its approach: plain PHP, no
+runtime Composer dependencies, no database, token never sent to the browser, strict CSP.
+
+New parts:
+
+| Part | Job |
+|---|---|
+| `ChartLoader` | Loads each resource and records loaded / failed / not authorized |
+| `PatientGuard` | Rejects records that aren't for the launch patient |
+| `Briefing`, `Timeline`, `Trends` | Build each tab from loaded data; no HTTP calls |
+| `ReviewRules` | One small class per rule |
+
+Chart.js is included as a local file. Copy the shared SMART code for v1; extract a common package only
+if a third app needs it. FHIRcast needs no work now beyond keeping launch context in one class.
+
+**Logging:** time, user, launch id, resource types and outcome. No names, clinical values, tokens or
+query strings.
+
+## 8. Decision support registration
+
+R1 to R4 may count as evidence-based decision support under ONC (b)(11). OpenEMR lets a client register
+as `evidence` or `predictive` and shows clinicians its source attributes. **Proposed:** register v1 as
+`evidence` and fill in the attributes. Any later AI version would need its own review, probably
+as `predictive`. This is an engineering reading, not a compliance opinion.
+
+## 9. Acceptance
+
+1. Launching from two charts in two windows never mixes patients.
+2. A mock server returning another patient's record: the record is discarded and reported.
+3. Each resource failing or being refused shows the right message, never "None recorded".
+4. Each rule has tests for raised, not raised, and missing data.
+5. Different units, missing LOINC, text values and missing dates behave as in section 3.
+6. An expired token hides patient data.
+7. Works on XAMPP `openemr-dev` with a sparse chart and a large one. Target: briefing shown within
+   5 seconds on the large chart, to be adjusted once measured.
+8. The network log shows only GET requests to FHIR.
+
+## 10. Build order
+
+1. **Launch and header:** working launch, patient lock, Data tab
+2. **Results:** labs and vitals trends
+3. **Briefing and review rules**
+4. **Timeline**
+5. **Hardening:** large chart, permissions, install guide
+
+Step 1 includes a check of every request in section 6 against `openemr-dev`. The table comes from
+reading the code, so that check may change it.
+
+## 11. Decisions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Minimum OpenEMR version? | 8.6.0 |
+| 2 | Days before an open referral is raised? | 30, configurable |
+| 3 | Register as evidence-based decision support? | Yes |
+| 4 | Fix reference ranges in core before release? | Yes, as a separate PR |
+| 5 | Repository under `sjpadgett` or `openemr`? | `sjpadgett` until v1 works |

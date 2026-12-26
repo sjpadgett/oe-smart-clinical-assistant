@@ -1,0 +1,33 @@
+<?php
+
+/**
+ * Closes the patient: drops the launch, its token and the loaded records.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @link      https://github.com/sjpadgett/oe-smart-clinical-assistant
+ * @author    Jerry Padgett <sjpadgett@gmail.com>
+ * @copyright Copyright (c) 2026 Jerry Padgett <sjpadgett@gmail.com>
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+use OpenEMR\ClinicalAssistant\AccessLog;
+use OpenEMR\ClinicalAssistant\Launch;
+use OpenEMR\ClinicalAssistant\LaunchStore;
+use OpenEMR\ClinicalAssistant\Session;
+use OpenEMR\ClinicalAssistant\View;
+
+Session::start();
+$launch = Launch::find($_POST['lid'] ?? null);
+if ($launch === null || !is_string($_POST['csrf'] ?? null) || !hash_equals($launch->csrf, $_POST['csrf'])) {
+    View::error(401, 'Session ended', 'Open the app again from the chart.');
+}
+LaunchStore::forget($launch->id);
+AccessLog::write('close', $launch->id, $launch->user);
+View::header('Closed');
+echo '<main><h1>Patient closed</h1><p>You can close this window. To open a patient, launch the app from the chart.</p></main>';
+View::footer();
