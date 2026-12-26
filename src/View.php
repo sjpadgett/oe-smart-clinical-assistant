@@ -27,7 +27,7 @@ final class View
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . h($title . ' · ' . Config::APP_NAME) . '</title>'
-            . '<link rel="stylesheet" href="assets/app.css"></head><body>';
+            . '<link rel="stylesheet" href="assets/app.css"><script src="assets/app.js" defer></script></head><body>';
     }
 
     public static function footer(): void

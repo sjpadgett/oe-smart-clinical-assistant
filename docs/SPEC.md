@@ -134,8 +134,13 @@ Standalone launch replaces `launch` with `launch/patient`.
   reports can have no report date, so they can be missed. The app says so; it does not load them.
 - `/metadata` decides which sections are offered, and the granted scopes decide which are requested.
 - Results are kept in the server session, which means patient data in session files on disk. They are
-  deleted when the token expires, and the install guide requires a private session folder. **Refresh**
+  deleted on **Close**, when OpenEMR's dialog closes, and when the token expires, and the install guide requires a private session folder. **Refresh**
   reloads them.
+
+- **Closing the dialog:** OpenEMR opens the app in a dialog, one at a time, and removes its frame on
+  close. The page then submits its own Close form. This is best effort: if the browser doesn't send
+  it, or the dialog closes before the page has loaded, the data goes when the token expires.
+  Reloading only the frame also closes the patient.
 
 ### Known OpenEMR limits
 - **Reference ranges:** only ranges like `4.0-5.6` reach FHIR. `>60`, `<5.7` and `0-5` are lost

@@ -105,6 +105,8 @@ $check('empty and complete says none recorded', str_contains($row($page['body'],
 $check('says undated records are not included', str_contains($page['body'], 'records without a date are not included'));
 $check('follows a query-only next link', str_contains($row($page['body'], 'Tasks'), '<td>2</td>'));
 $check('reloads when the sign-in ends', preg_match('/^Refresh: \d+/mi', $page['headers']) === 1);
+$check('can close itself when the dialog closes', str_contains($page['body'], 'src="assets/app.js"') && str_contains($page['headers'], "connect-src 'self'")
+    && $http("{$app}/assets/app.js")['status'] === 200);
 $check('is not cached', str_contains($page['headers'], 'no-store'));
 $check('only the registered server may frame it', str_contains($page['headers'], "frame-ancestors 'self' http://127.0.0.1:{$ehrPort}"));
 

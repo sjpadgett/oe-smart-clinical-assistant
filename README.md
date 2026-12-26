@@ -33,8 +33,9 @@ There is nothing to build and no database.
 
 - Loaded records and the access token are kept in the server's PHP session files. They never go into
   a database, and the token never reaches the browser.
-- The app deletes them when you press **Close**, or at the next request after the sign-in ends (about
-  an hour). If the browser never comes back, PHP's own session cleanup deletes the file.
+- The app deletes them when you press **Close**, when you close OpenEMR's dialog, or at the next
+  request after the sign-in ends (about an hour). In a browser tab of its own, use **Close**: closing
+  the tab doesn't delete them. If the browser never comes back, PHP's own session cleanup deletes the file.
 - Set `session.save_path` to a folder that only the web server can read, and make sure PHP's session
   cleanup runs.
 - `var/access.log` records who loaded which kinds of records and whether it worked. It holds no
