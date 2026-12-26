@@ -248,6 +248,11 @@ only outside the browser.
 `openemr-dev` (about 600 records, all dates). A chart that large hasn't been opened live. Limited roles were checked
 with the mock server and by reading OpenEMR's role setup, not by signing in as one.
 
+**Fourth live check, 2026-12-26, the hardened version:** the fullest patient on `openemr-dev`, in Firefox. **Load all
+dates** brought in the older labs and vital signs (about 550 in all) in about a second, the next eight pages didn't load the
+chart again, there were no PHP errors, and **Close** worked. The user found the pages right. An undated lab hasn't
+been viewed live.
+
 ## 11. Decisions
 
 | # | Question | Decision |
