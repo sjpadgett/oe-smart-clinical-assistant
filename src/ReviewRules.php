@@ -38,7 +38,7 @@ final class ReviewRules
     public static function unchecked(Chart $chart): array
     {
         $notes = [];
-        $labs = array_filter(self::readings($chart), static fn(Reading $reading): bool => $reading->isFlagged() && $reading->time === null);
+        $labs = array_filter($chart->labs(), static fn(Reading $reading): bool => $reading->isFlagged() && $reading->time === null);
         if ($labs !== []) {
             $notes[] = count($labs) . ' flagged lab result(s) have no date, so R1 and R2 can\'t tell if they are in the period. See Results.';
         }
@@ -50,23 +50,12 @@ final class ReviewRules
         return $notes;
     }
 
-    /** @return list<Reading> every lab value */
-    public static function readings(Chart $chart): array
-    {
-        $readings = [];
-        foreach (($chart->sections['labs'] ?? null)->records ?? [] as $record) {
-            array_push($readings, ...Reading::fromObservation($record));
-        }
-
-        return $readings;
-    }
-
     /** @return array{list<ReviewItem>, list<ReviewItem>} R1 and R2 */
     private static function labs(Chart $chart, Period $period): array
     {
         $items = [[], []];
         $readings = array_filter(
-            self::readings($chart),
+            $chart->labs(),
             static fn(Reading $reading): bool => $reading->isFlagged() && $reading->time !== null && $reading->time >= $period->start
         );
         usort($readings, static fn(Reading $a, Reading $b): int => $b->time <=> $a->time);

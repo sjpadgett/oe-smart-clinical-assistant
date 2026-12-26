@@ -6,7 +6,8 @@
     "require": {
         "php": ">=8.1",
         "ext-curl": "*",
-        "ext-session": "*"
+        "ext-session": "*",
+        "ext-zlib": "*"
     },
     "require-dev": {
         "phpstan/phpstan": "^2.1",

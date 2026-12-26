@@ -21,6 +21,7 @@ final class ChartLoader
     public const MAX_PAGES = 20;
 
     private readonly PatientGuard $guard;
+    private float $started = 0.0;
 
     public function __construct(
         private readonly Http $http,
@@ -28,6 +29,8 @@ final class ChartLoader
         private readonly string $accessToken,
         private readonly string $patientId,
         private readonly string $grantedScopes,
+        /** After this many seconds no further pages are asked for. */
+        private readonly int $pageSeconds = 60,
     ) {
         $this->guard = new PatientGuard($base, $patientId);
     }
@@ -38,6 +41,7 @@ final class ChartLoader
      */
     public function load(int $now, bool $allDates = false): Chart
     {
+        $this->started = microtime(true);
         $first = $this->get([
             'patient' => $this->base . '/Patient/' . rawurlencode($this->patientId),
             'metadata' => $this->base . '/metadata',
@@ -65,8 +69,14 @@ final class ChartLoader
         $responses = $this->get($urls);
         $ordered = [];
         foreach (Source::all() as $key => $source) {
-            $ordered[$key] = $sections[$key]
-                ?? $this->section($source, $urls[$key], $responses[$key], $limited[$key], $source->since($now, $allDates));
+            if (isset($sections[$key])) {
+                $ordered[$key] = $sections[$key];
+                continue;
+            }
+            // Not kept here while it is read: a large chart is held only once.
+            $response = $responses[$key];
+            unset($responses[$key]);
+            $ordered[$key] = $this->section($source, $urls[$key], $response, $limited[$key], $source->since($now, $allDates));
         }
 
         return new Chart($patient, $ordered, $now);
@@ -112,6 +122,7 @@ final class ChartLoader
         $seen = [$url => true];
         for ($page = 1;; $page++) {
             $bundle = json_decode($response['body'], true);
+            $response['body'] = '';
             if ($response['status'] !== 200 || !is_array($bundle) || ($bundle['resourceType'] ?? null) !== 'Bundle') {
                 if ($page === 1) {
                     return new Section(LoadStatus::Failed, problems: [$response['status'] === 0
@@ -135,6 +146,10 @@ final class ChartLoader
             }
             $next = $this->nextPage($bundle, $url);
             if ($next === null) {
+                break;
+            }
+            if (microtime(true) - $this->started >= $this->pageSeconds) {
+                $problems[] = 'Loading took too long, so later pages of results were not asked for.';
                 break;
             }
             if ($next === '' || isset($seen[$next]) || $page >= self::MAX_PAGES) {

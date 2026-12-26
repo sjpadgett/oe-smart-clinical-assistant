@@ -86,7 +86,8 @@ final class Fhir
      */
     public static function when(string $sent, ?int $now = null): array
     {
-        $zone = new DateTimeZone(Config::timezone());
+        static $zone = null;
+        $zone = $zone instanceof DateTimeZone ? $zone : new DateTimeZone(Config::timezone());
         $dateOnly = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sent) === 1;
         if (!$dateOnly && preg_match('/^\d{4}-\d{2}-\d{2}T/', $sent) !== 1) {
             return [null, $sent];

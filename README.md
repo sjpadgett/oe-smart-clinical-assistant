@@ -7,7 +7,7 @@ needs attention. It is read-only, uses no AI, and talks to OpenEMR only through 
 [project epic](https://github.com/sjpadgett/oe-smart-clinical-assistant/issues/1) for what it is
 and where it's going, and [docs/SPEC.md](docs/SPEC.md) for the version 1 specification.
 
-## What works now (steps 1 and 2)
+## What works now
 
 - Launch from a patient's chart, or standalone with OpenEMR's patient picker
 - Locked to one patient per launch. Every record is checked against that patient
@@ -40,6 +40,9 @@ There is nothing to build and no database.
 3. In OpenEMR, open **Admin > System > API Clients** and enable **OpenEMR Clinical Assistant**.
 4. Open a patient. In the **SMART Enabled Apps** card, press **Launch**.
 
+Before anyone else uses it, follow the [install guide](docs/INSTALL.md): session files, permissions and
+large charts need settings of their own.
+
 ## Where patient data goes
 
 - Loaded records and the access token are kept in the server's PHP session files. They never go into
@@ -57,10 +60,11 @@ There is nothing to build and no database.
 ```
 php tests/unit.php
 php tests/e2e.php
+php tests/large.php
 ```
 
 The end-to-end test runs the app over HTTP against a mock server that fails in the ways the
-specification covers: refused, broken and incomplete results, and other patients' records.
+specification covers: refused, broken and incomplete results, and other patients' records. The last one times a very large chart.
 
 ## License
 

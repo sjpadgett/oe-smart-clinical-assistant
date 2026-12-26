@@ -167,7 +167,7 @@ final class BriefingTab
     private function labs(): string
     {
         $section = $this->section('labs');
-        $readings = array_filter(ReviewRules::readings($this->chart), fn(Reading $reading): bool => $reading->time !== null && $reading->time >= $this->period->start);
+        $readings = array_filter($this->chart->labs(), fn(Reading $reading): bool => $reading->time !== null && $reading->time >= $this->period->start);
         $rank = static fn(Reading $reading): int => $reading->isCritical() ? 0 : ($reading->isFlagged() ? 1 : 2);
         usort($readings, static fn(Reading $a, Reading $b): int => [$rank($a), $b->time] <=> [$rank($b), $a->time]);
         $rows = '';

@@ -55,7 +55,7 @@ final class Launch
             $text('user'),
             is_int($record['expires_at'] ?? null) ? $record['expires_at'] : 0,
             $text('csrf'),
-            is_array($record['chart'] ?? null) ? Chart::fromArray($record['chart']) : null,
+            is_string($record['chart'] ?? null) ? Chart::unpack($record['chart']) : null,
             ($record['all_dates'] ?? null) === true,
         );
     }

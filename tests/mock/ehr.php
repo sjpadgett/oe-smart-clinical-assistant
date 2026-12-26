@@ -68,6 +68,9 @@ if ($path === '/fhir/metadata') {
 
 $patient = substr($_SERVER['HTTP_AUTHORIZATION'] ?? '', strlen('Bearer token-'));
 $type = explode('/', $path)[2] ?? '';
+if ($patient === 'pat-denied' && $type !== 'Patient' || $patient === 'pat-nodemo') {
+    $send(['error' => 'An error occurred', 'message' => 'Organization policy does not have permit access resource'], 403);
+}
 if ($type === 'Patient') {
     $send(['resourceType' => 'Patient', 'id' => $patient === 'pat-wrong' ? 'pat-other' : $patient, 'birthDate' => '1959-03-14', 'gender' => 'male',
         'name' => [['use' => 'official', 'given' => ['Test'], 'family' => "<b>{$patient}</b>"]],
@@ -127,6 +130,38 @@ if ($patient === 'pat-trends' && $type === 'Observation') {
     // Like OpenEMR, a search by date leaves out older results and those with no date.
     $send($bundle(isset($_GET['date']) ? $labs : [...$labs, $a1c('a1c-1', 8.8, '2019-03-01T12:00:00+00:00', $flag('HH')),
         $make('undated', ['code' => $coding('4548-4', 'Hemoglobin A1c'), 'valueQuantity' => ['value' => 9.9, 'unit' => '%']])]));
+}
+if ($patient === 'pat-nurse' && $type === 'Encounter') {
+    $send(['error' => 'An error occurred'], 403);
+}
+if ($patient === 'pat-large') {
+    // Decades of care, at about the size OpenEMR sends each record.
+    $ago = static fn(int $days): string => gmdate('Y-m-d\TH:i:sP', time() - $days * 86400);
+    $padding = ['meta' => ['versionId' => '1', 'lastUpdated' => $ago(400), 'profile' => array_fill(0, 3, 'http://hl7.org/fhir/us/core/StructureDefinition/us-core-observation')],
+        'performer' => [['reference' => 'Organization/' . str_repeat('a', 36), 'type' => 'Organization']], 'encounter' => ['reference' => 'Encounter/' . str_repeat('b', 36)]];
+    $labs = str_ends_with((string)($_GET['category'] ?? ''), 'laboratory');
+    $count = ['Encounter' => 500, 'Condition' => 300, 'Observation' => $labs ? 5000 : 3000, 'MedicationRequest' => 500, 'AllergyIntolerance' => 30,
+        'DiagnosticReport' => 700, 'ServiceRequest' => 100, 'Task' => 100, 'QuestionnaireResponse' => 200][$type] ?? 0;
+    $entries = [];
+    for ($i = 0; $i < $count; $i++) {
+        $test = $labs ? $i % 60 : 60 + $i % 10;
+        $quantity = static fn(int $shift): array => ['valueQuantity' => ['value' => 80 + ($i * 7 + $shift) % 60, 'unit' => 'mg/dL',
+            'system' => 'http://unitsofmeasure.org', 'code' => 'mg/dL']];
+        $entries[] = ['fullUrl' => "{$base}/{$type}/{$type}-{$labs}-{$i}", 'resource' => $record("{$type}-{$labs}-{$i}", $patient)['resource'] + $padding + match ($type) {
+            'Observation' => ['status' => 'final', 'effectiveDateTime' => $ago(intdiv($i, 8)),
+                'code' => ['coding' => [['system' => 'http://loinc.org', 'code' => "L-{$test}", 'display' => "Test {$test}"]]],
+                'interpretation' => [['coding' => [['code' => $i % 9 === 0 ? 'H' : 'N']]]], 'referenceRange' => [['low' => ['value' => 70], 'high' => ['value' => 99]]]]
+                + ($labs ? $quantity(0) : ['component' => [
+                    ['code' => ['coding' => [['system' => 'http://loinc.org', 'code' => "S-{$test}", 'display' => "Part {$test}"]]]] + $quantity(1),
+                ]]),
+            'Encounter' => ['status' => 'finished', 'class' => ['display' => 'ambulatory'], 'period' => ['start' => $ago(30 + $i * 14)], 'reasonCode' => [['text' => 'Visit']]],
+            'QuestionnaireResponse' => ['status' => 'completed', 'authored' => $ago($i * 9), 'item' => array_fill(0, 60, ['linkId' => 'q', 'text' => str_repeat('Question ', 12),
+                'answer' => [['valueCoding' => ['system' => 'http://loinc.org', 'code' => 'LA6568-5', 'display' => 'Not at all']]]])],
+            default => ['status' => 'active', 'authoredOn' => $ago($i * 9), 'recordedDate' => $ago($i * 9), 'effectiveDateTime' => $ago($i), 'code' => ['text' => "{$type} {$i}"],
+                'medicationCodeableConcept' => ['text' => "Drug {$i}"], 'clinicalStatus' => ['coding' => [['code' => 'active']]]],
+        }];
+    }
+    $send($bundle($entries));
 }
 if ($patient === 'pat-brief') {
     $ago = static fn(int $days): string => gmdate('Y-m-d\TH:i:sP', time() - $days * 86400);

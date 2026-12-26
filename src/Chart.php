@@ -17,6 +17,9 @@ namespace OpenEMR\ClinicalAssistant;
 
 final class Chart
 {
+    /** @var list<Reading>|null */
+    private ?array $labs = null;
+
     /**
      * @param array<mixed> $patient the FHIR Patient
      * @param array<string, Section> $sections by source key
@@ -40,7 +43,40 @@ final class Chart
         return true;
     }
 
-    /** @return array<string, mixed> for the session */
+    /** @return list<Reading> every lab value, read once however many parts of a page ask */
+    public function labs(): array
+    {
+        if ($this->labs === null) {
+            $this->labs = [];
+            foreach (($this->sections['labs'] ?? null)->records ?? [] as $record) {
+                array_push($this->labs, ...Reading::fromObservation($record));
+            }
+        }
+
+        return $this->labs;
+    }
+
+    /**
+     * For the session, which PHP reads whole on every request. Kept as arrays, a large chart is too big to
+     * save under PHP's default memory limit, and PHP doesn't say so: every page would load it again.
+     */
+    public function pack(): string
+    {
+        $json = json_encode($this->toArray(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+
+        return (string)gzdeflate($json, 1);
+    }
+
+    /** @return self|null null when it can't be read, so it is loaded again */
+    public static function unpack(string $packed): ?self
+    {
+        $json = @gzinflate($packed);
+        $data = is_string($json) ? json_decode($json, true) : null;
+
+        return is_array($data) ? self::fromArray($data) : null;
+    }
+
+    /** @return array<string, mixed> */
     public function toArray(): array
     {
         return [

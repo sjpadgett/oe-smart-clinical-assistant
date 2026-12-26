@@ -19,10 +19,11 @@ jobs:
     - uses: shivammathur/setup-php@v2
       with:
         php-version: ${{ matrix.php }}
-        extensions: curl
+        extensions: curl, zlib
         # Without this the runner loads Xdebug, which makes PHP warn at startup that JIT is off.
         coverage: none
     - run: composer install --no-interaction --no-progress
     - run: composer cs
     - run: composer stan
     - run: composer test
+    - run: php tests/large.php

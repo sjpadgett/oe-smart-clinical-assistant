@@ -147,6 +147,9 @@ Standalone launch replaces `launch` with `launch/patient`.
 - Results are kept in the server session, which means patient data in session files on disk. They are
   deleted on **Close**, when OpenEMR's dialog closes, and when the token expires. The install guide
   requires a private session folder. **Refresh** reloads them.
+- **Large charts:** each chart is kept compressed, and only the one being viewed is unpacked. As plain arrays,
+  a chart of 10,000 records was too big to save under PHP's default 128 MB, and PHP dropped it without an
+  error, so every page loaded it again. The app raises a lower limit to 512 MB.
 - **Closing the dialog:** OpenEMR opens the app in a dialog, one at a time, and removes its frame on
   close. The page then submits its own Close form. This is best effort: if the browser doesn't send
   it, or the dialog closes before the page has loaded, the data goes when the token expires.
@@ -239,6 +242,11 @@ searches succeeded each time, no PHP errors, and **Close** worked. The user foun
 allergies, reports and referrals are now proven with records entered straight into the database, not yet with
 ones entered in OpenEMR's screens. **Load all dates** wasn't used, so older and undated labs were checked
 only outside the browser.
+
+**Hardening, 2026-12-26:** a made-up chart of about 10,000 records opens in about 2 seconds under a starting limit of
+128 MB, not counting the server's own time. OpenEMR's FHIR code took about 1 second for the fullest patient on
+`openemr-dev` (about 600 records, all dates). A chart that large hasn't been opened live. Limited roles were checked
+with the mock server and by reading OpenEMR's role setup, not by signing in as one.
 
 ## 11. Decisions
 

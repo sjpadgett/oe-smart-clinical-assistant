@@ -145,6 +145,17 @@ $limited = $launch('pat-scopes')['body'];
 $check('scope not granted', str_contains($row($limited, 'Tasks'), 'Permission was not given'));
 $check('category scope covers labs', str_contains($row($limited, 'Lab results'), 'class="loaded"'));
 $check('category scope does not cover vitals', str_contains($row($limited, 'Vital signs'), 'class="partial"'));
+require_once "{$root}/src/bootstrap.php";
+$hurried = new OpenEMR\ClinicalAssistant\ChartLoader(
+    new OpenEMR\ClinicalAssistant\Http(false),
+    $issuer,
+    'token-pat-ok',
+    'pat-ok',
+    'user/*.rs',
+    0
+);
+$problems = $hurried->load(time())->sections['tasks']->problems;
+$check('slow server: pages not asked for are missing, not absent', $problems === ['Loading took too long, so later pages of results were not asked for.']);
 $check('older server without tasks', str_contains($row($launch('pat-old')['body'], 'Tasks'), 'Not offered by this server'));
 
 // A browser of its own: one browser keeps only eight launches.
@@ -235,6 +246,19 @@ $check('timeline: an unknown filter shows everything', str_contains($view('tab=t
 $missing = $http(str_replace('tab=data', 'tab=timeline&type=encounters', $faultsUrl))['body'];
 $check('timeline: a failed load is not an empty one', str_contains($missing, 'Encounters: Not authorized') && !str_contains($missing, 'None recorded'));
 
+// What OpenEMR sends a user whose role lets them do little.
+$denied = $launch('pat-denied', 'four');
+$tabs = array_map(static fn(string $name): string => $http(str_replace('tab=data', "tab={$name}", $denied['url']), null, 'four')['body'], ['briefing', 'timeline', 'results']);
+$check('denied: every kind says so on the Data tab', substr_count($denied['body'], 'OpenEMR does not allow this user') === 10);
+$check('denied: no tab says there is none', !preg_match('/None (recorded|dated|open|active|marked)|No earlier encounter/', implode('', $tabs))
+    && substr_count($tabs[0], 'R5: ') === 10);
+$nurse = $launch('pat-nurse', 'four');
+$nurseBriefing = $http(str_replace('tab=data', 'tab=briefing', $nurse['url']), null, 'four')['body'];
+$check('denied: a Clinician, who can\'t read encounters, gets 90 days and is told why', str_contains($nurseBriefing, 'encounters did not fully load. Showing the last 90 days')
+    && substr_count($nurseBriefing, 'R5: ') === 1);
+$noDemographics = $launch('pat-nodemo', 'four');
+$check('denied: without demographics nothing opens, and it says why', $noDemographics['status'] === 502 && str_contains($noDemographics['body'], 'patient&#039;s demographics'));
+
 $wrong = $launch('pat-wrong');
 $check('refuses a different patient', $wrong['status'] === 502 && !str_contains($wrong['body'], 'pat-other') && !str_contains($wrong['body'], 'MRN-7'));
 $check('refuses a launch with no patient', $launch('none')['status'] === 400);
@@ -259,11 +283,12 @@ $check('a sign-in works once', $http($to[1], null, 'one', false)['status'] === 4
 
 $short = $launch('pat-short');
 $check('short sign-in opens', $short['status'] === 200);
+$stored = static fn(): string => implode('', array_map('file_get_contents', glob("{$work}/sessions/*") ?: []));
+$before = $stored();
 sleep(4);
 $expired = $http($short['url']);
 $check('an expired sign-in hides the patient', $expired['status'] === 401 && !str_contains($expired['body'], 'pat-short'));
-$stored = implode('', array_map('file_get_contents', glob("{$work}/sessions/*") ?: []));
-$check('and drops the stored records and token', !str_contains($stored, 'pat-short'));
+$check('and drops the stored records and token', str_contains($before, 'token-pat-short') && !str_contains($stored(), 'pat-short'));
 
 $fhir = array_filter($requests(), static fn(array $r): bool => str_starts_with($r['path'], '/fhir'));
 $check('only GET requests to FHIR', array_unique(array_column($fhir, 'method')) === ['GET']);

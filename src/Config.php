@@ -80,11 +80,16 @@ final class Config
         return (self::all()['verify_tls'] ?? true) !== false;
     }
 
+    /** Kept once found: a large chart asks for it thousands of times, and the list is slow to build. */
     public static function timezone(): string
     {
-        $zone = self::string('timezone');
+        static $found = null;
+        if (!is_string($found)) {
+            $zone = self::string('timezone');
+            $found = in_array($zone, timezone_identifiers_list(), true) ? $zone : date_default_timezone_get();
+        }
 
-        return in_array($zone, timezone_identifiers_list(), true) ? $zone : date_default_timezone_get();
+        return $found;
     }
 
     /** How many days a referral may stay open before the Briefing raises it. */

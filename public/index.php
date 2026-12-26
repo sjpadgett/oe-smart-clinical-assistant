@@ -33,6 +33,21 @@ use OpenEMR\ClinicalAssistant\View;
 
 const ENDED = 'This session has ended, so the patient\'s data is no longer shown. Open the app again from the chart.';
 
+// Running out of memory or time stops PHP with a blank page, which says nothing about why.
+register_shutdown_function(static function (): void {
+    $error = error_get_last();
+    if ($error !== null && $error['type'] === E_ERROR && !headers_sent()) {
+        ini_set('memory_limit', '-1');
+        View::error(500, 'The page could not be shown', 'The server ran out of memory or time, or hit an error, so nothing is shown. '
+            . 'This is not a statement about the patient\'s records. Tell your administrator.');
+    }
+});
+// A very large chart needs more than PHP's default of 128 MB. A server that fixes the limit keeps it.
+$limit = ini_get('memory_limit');
+$megabytes = (int)$limit * (['g' => 1024, 'm' => 1, 'k' => 1 / 1024][strtolower(substr($limit, -1))] ?? 1 / 1048576);
+if ($limit !== '-1' && $megabytes < 512) {
+    ini_set('memory_limit', '512M');
+}
 Session::start();
 $launch = Launch::find($_GET['lid'] ?? null);
 if ($launch === null) {
@@ -42,18 +57,21 @@ $chart = $launch->chart;
 if ($chart === null) {
     Session::release();
     $loader = new ChartLoader(new Http(Config::verifyTls()), $launch->issuer, $launch->accessToken, $launch->patientId, $launch->scope);
+    // Where waiting counts toward PHP's time limit (Windows), the usual 30 seconds is shorter than one slow answer.
+    set_time_limit(180);
     try {
         $chart = $loader->load(time(), $launch->allDates);
     } catch (PatientUnavailable $exception) {
         AccessLog::write('patient-unavailable', $launch->id, $launch->user, ['status' => $exception->status]);
         View::error(502, 'The patient could not be opened', $exception->explanation());
     }
+    $packed = $chart->pack();
     Session::resume();
     // It may have expired or been closed in another window while loading.
     if (Launch::find($launch->id) === null) {
         View::error(401, 'Session ended', ENDED);
     }
-    LaunchStore::update($launch->id, ['chart' => $chart->toArray()]);
+    LaunchStore::update($launch->id, ['chart' => $packed]);
     AccessLog::write('load', $launch->id, $launch->user, ['sources' => AccessLog::outcomes($chart)]);
 }
 

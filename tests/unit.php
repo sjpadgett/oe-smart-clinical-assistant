@@ -146,6 +146,7 @@ $check('rules: levels', array_column($items, 'level') === ['High', 'Medium', 'Me
 $check('rules: a referral says only what is recorded', str_contains($items[3]->text, 'No reply or completion is recorded in OpenEMR.'));
 $check('rules: missing data names the kind', str_contains($items[5]->text, 'Allergies: Not authorized'));
 $check('rules: undated records they could not judge are named', count(ReviewRules::unchecked($busy)) === 2);
+$check('chart: survives the session', Chart::unpack($busy->pack())?->toArray() === $busy->toArray() && Chart::unpack('x') === null);
 $check('rules: a quiet chart raises nothing', ReviewRules::items($chart([]), $period('30'), $today, 30) === [] && ReviewRules::unchecked($chart([])) === []);
 
 $entry = static fn(string $source, array $record): Entry => Entry::all($chart([$source => [$record]]), $source)[0];
