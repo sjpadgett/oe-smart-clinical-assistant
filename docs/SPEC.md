@@ -1,6 +1,6 @@
 # OpenEMR SMART Clinical Assistant: v1 spec
 
-**Status:** approved 2026-12-26. Step 1 built and launched from a real chart.
+**Status:** approved 2026-12-26. Step 1 built and launched from a real chart. Step 2 built, not yet checked with real labs.
 **Repository:** `sjpadgett/oe-smart-clinical-assistant` (standalone, GPL-3.0)
 
 ## 1. Goal
@@ -60,6 +60,10 @@ Labs grouped by LOINC code and unit, with a table and line chart. Vitals the sam
 - Text results are listed, not charted.
 - The lab's own flag is shown as sent. The app never works out "abnormal" from a range.
 - Change is shown as a number and direction, never as "better" or "worse".
+- Results entered in error or cancelled are listed, struck through, but not compared or charted.
+- Numbers sent without a unit are listed but not compared.
+- The tab shows two years. **Load all dates** searches again with no date limit, which also finds
+  records that have no date.
 
 ### 3.4 Data
 What was requested, what loaded, what failed and what wasn't authorized, by record type.
@@ -131,16 +135,16 @@ Standalone launch replaces `launch` with `launch/patient`.
 - Most of these ignore `_count` and return everything that matches. Trends default to two years,
   using `date`; older results load on request.
 - **Undated records:** OpenEMR leaves records with no date out of a search by `date`. Lab results and
-  reports can have no report date, so they can be missed. The app says so; it does not load them.
+  reports can have no report date, so they can be missed. The app says so. **Load all dates** includes them.
 - `/metadata` decides which sections are offered, and the granted scopes decide which are requested.
 - Results are kept in the server session, which means patient data in session files on disk. They are
-  deleted on **Close**, when OpenEMR's dialog closes, and when the token expires, and the install guide requires a private session folder. **Refresh**
-  reloads them.
-
+  deleted on **Close**, when OpenEMR's dialog closes, and when the token expires. The install guide
+  requires a private session folder. **Refresh** reloads them.
 - **Closing the dialog:** OpenEMR opens the app in a dialog, one at a time, and removes its frame on
   close. The page then submits its own Close form. This is best effort: if the browser doesn't send
   it, or the dialog closes before the page has loaded, the data goes when the token expires.
-  Reloading only the frame also closes the patient.
+  Reloading only the frame also closes the patient. **Open issue:** in Firefox 162 the live close request
+  got a 401 (2026-12-26), probably sent without the session cookie, so the X doesn't clear the patient there.
 
 ### Known OpenEMR limits
 - **Reference ranges:** only ranges like `4.0-5.6` reach FHIR. `>60`, `<5.7` and `0-5` are lost
@@ -165,7 +169,7 @@ New parts:
 | `Briefing`, `Timeline`, `Trends` | Build each tab from loaded data; no HTTP calls |
 | `ReviewRules` | One small class per rule |
 
-Chart.js is included as a local file. Copy the shared SMART code for v1; extract a common package only
+Charts are small SVG line charts drawn on the server, so no chart library or script is needed. Copy the shared SMART code for v1; extract a common package only
 if a third app needs it. FHIRcast needs no work now beyond keeping launch context in one class.
 
 **Logging:** time, user, launch id, resource types and outcome. No names, clinical values, tokens or

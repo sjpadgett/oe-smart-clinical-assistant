@@ -32,6 +32,7 @@ final class Launch
         public readonly int $expiresAt,
         public readonly string $csrf,
         public readonly ?Chart $chart,
+        public readonly bool $allDates,
     ) {
     }
 
@@ -55,6 +56,7 @@ final class Launch
             is_int($record['expires_at'] ?? null) ? $record['expires_at'] : 0,
             $text('csrf'),
             is_array($record['chart'] ?? null) ? Chart::fromArray($record['chart']) : null,
+            ($record['all_dates'] ?? null) === true,
         );
     }
 

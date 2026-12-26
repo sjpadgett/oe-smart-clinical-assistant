@@ -97,6 +97,37 @@ if ($patient === 'pat-faults') {
         default => $send($bundle([])),
     };
 }
+if ($patient === 'pat-trends' && $type === 'Observation') {
+    $coding = static fn(string $code, string $name): array => ['coding' => [['system' => 'http://loinc.org', 'code' => $code, 'display' => $name]]];
+    $make = static fn(string $id, array $fields): array => ['resource' => $fields + ['resourceType' => 'Observation', 'id' => $id, 'status' => 'final',
+        'subject' => ['reference' => 'Patient/pat-trends']]];
+    $a1c = static fn(string $id, float $value, string $date, array $more = []): array => $make($id, $more + ['code' => $coding('4548-4', 'Hemoglobin A1c'),
+        'effectiveDateTime' => $date, 'valueQuantity' => ['value' => $value, 'unit' => '%']]);
+    $flag = static fn(string $code): array => ['interpretation' => [['coding' => [['code' => $code]]]]];
+    if (str_ends_with((string)($_GET['category'] ?? ''), 'vital-signs')) {
+        $mmHg = static fn(float $value): array => ['valueQuantity' => ['value' => $value, 'unit' => 'mm[Hg]']];
+        $pressure = static fn(string $id, string $date, float $high, float $low): array => $make($id, ['code' => $coding('85354-9', 'Blood pressure'), 'effectiveDateTime' => $date,
+            'component' => [['code' => $coding('8480-6', 'Systolic blood pressure')] + $mmHg($high), ['code' => $coding('8462-4', 'Diastolic blood pressure')] + $mmHg($low)]]);
+        $oxygen = ['code' => $coding('2708-6', 'Oxygen saturation'), 'effectiveDateTime' => '2026-06-01T14:00:00+00:00', 'valueQuantity' => ['value' => 97, 'unit' => '%']];
+        $send($bundle([$pressure('bp-1', '2026-01-10T15:00:00+00:00', 142, 88), $pressure('bp-2', '2026-06-01T14:00:00+00:00', 131, 88), $make('ox-1', $oxygen),
+            $make('ox-2', $oxygen),
+            $make('hc-1', ['code' => $coding('9843-4', 'Head circumference'), 'dataAbsentReason' => ['text' => 'unknown']]),
+            $make('panel', ['code' => $coding('85353-1', 'Vital signs panel'), 'hasMember' => [['reference' => 'Observation/bp-1']]])]));
+    }
+    $labs = [
+        $a1c('a1c-2', 7.4, '2025-09-01T12:00:00+00:00', $flag('H')),
+            $a1c('a1c-3', 6.9, '2026-06-01T12:00:00+00:00', $flag('N') + ['referenceRange' => [['low' => ['value' => 4], 'high' => ['value' => 5.6]]]]),
+        $a1c('a1c-void', 19, '2026-07-01T12:00:00+00:00', ['status' => 'entered-in-error'] + $flag('HH')),
+        $make('k-1', ['code' => $coding('2823-3', 'Potassium'), 'effectiveDateTime' => '2026-01-01', 'valueQuantity' => ['value' => 4.1, 'unit' => 'mmol/L']]),
+        $make('k-2', ['code' => $coding('2823-3', 'Potassium'), 'effectiveDateTime' => '2026-02-01', 'valueQuantity' => ['value' => 16, 'unit' => 'mg/dL']]),
+        $make('txt', ['code' => $coding('5778-6', 'Urine color'), 'effectiveDateTime' => '2026-02-01', 'valueString' => '<i>Amber</i>']),
+        $make('nc-1', ['code' => ['text' => 'House panel'], 'effectiveDateTime' => '2026-01-01', 'valueQuantity' => ['value' => 1, 'unit' => 'U']]),
+        $make('nc-2', ['code' => ['text' => 'House panel'], 'effectiveDateTime' => '2026-02-01', 'valueQuantity' => ['value' => 2, 'unit' => 'U']]),
+    ];
+    // Like OpenEMR, a search by date leaves out older results and those with no date.
+    $send($bundle(isset($_GET['date']) ? $labs : [...$labs, $a1c('a1c-1', 8.8, '2019-03-01T12:00:00+00:00', $flag('HH')),
+        $make('undated', ['code' => $coding('4548-4', 'Hemoglobin A1c'), 'valueQuantity' => ['value' => 9.9, 'unit' => '%']])]));
+}
 if ($type === 'Task') {
     // Two pages, the second given as a query-only link.
     $send(isset($_GET['page']) ? $bundle([$record('t-2', $patient)]) : $bundle([$record('t-1', $patient)], '?page=2'));

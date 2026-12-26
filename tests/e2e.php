@@ -116,7 +116,7 @@ $check('two windows keep their own patients', str_contains($other['body'], 'pat-
     && str_contains($again['body'], 'pat-ok') && !str_contains($again['body'], 'pat-b'));
 $check('another browser cannot open the launch', $http($page['url'], null, 'two')['status'] === 401);
 
-$faults = $launch('pat-faults')['body'];
+['body' => $faults, 'url' => $faultsUrl] = $launch('pat-faults');
 $expect = [
     'Encounters' => ['not-authorized', 'Not authorized'],
     'Problems and diagnoses' => ['failed', 'Could not load'],
@@ -141,6 +141,38 @@ $check('scope not granted', str_contains($row($limited, 'Tasks'), 'Permission wa
 $check('category scope covers labs', str_contains($row($limited, 'Lab results'), 'class="loaded"'));
 $check('category scope does not cover vitals', str_contains($row($limited, 'Vital signs'), 'class="partial"'));
 $check('older server without tasks', str_contains($row($launch('pat-old')['body'], 'Tasks'), 'Not offered by this server'));
+
+// A browser of its own: one browser keeps only eight launches.
+$trends = $launch('pat-trends', 'three');
+parse_str((string)parse_url($trends['url'], PHP_URL_QUERY), $trendQuery);
+preg_match('/name="csrf" value="([^"]+)"/', $trends['body'], $trendCsrf);
+$tab = static fn(string $query): array => $http("{$app}/index.php?" . http_build_query(['lid' => $trendQuery['lid']]) . "&{$query}", null, 'three');
+$reload = static fn(array $fields): string => $http("{$app}/refresh.php", ['lid' => $trendQuery['lid'], 'csrf' => $trendCsrf[1], 'tab' => 'results'] + $fields, 'three')['body'];
+$results = $tab('tab=results')['body'];
+$card = static fn(string $body, string $name): string => (string)current(array_filter(
+    explode('<section class="trend">', $body),
+    static fn(string $part): bool => str_starts_with($part, "<h3>{$name}")
+));
+$check('results: change skips the voided result', str_contains($card($results, 'Hemoglobin A1c'), 'Down 0.5 from 7.4 on 2025-09-01 12:00'));
+$check('results: voided result is listed, not charted', str_contains($card($results, 'Hemoglobin A1c'), '<tr class="void">')
+    && substr_count($card($results, 'Hemoglobin A1c'), 'class="point"') === 2);
+$check('results: range as sent, or says it was not', str_contains($card($results, 'Hemoglobin A1c'), '4 to 5.6')
+    && str_contains($card($results, 'Hemoglobin A1c'), 'Not supplied by the API'));
+$check('results: different units are not joined', substr_count($results, '<h3>Potassium') === 2 && !str_contains($card($results, 'Potassium'), '<svg'));
+$check('results: text is listed and escaped', str_contains($card($results, 'Urine color'), '&lt;i&gt;Amber&lt;/i&gt;'));
+$check('results: no LOINC code is not compared', str_contains($card($results, 'House panel'), 'no LOINC code') && !str_contains($card($results, 'House panel'), '<svg'));
+$check('results: blood pressure components', str_contains($card($results, 'Systolic blood pressure'), 'Down 11 from 142')
+    && str_contains($card($results, 'Diastolic blood pressure'), 'No change'));
+$check('results: a repeated vital sign is listed once', substr_count($card($results, 'Oxygen saturation'), '>Source<') === 1);
+$check('results: vitals without a value are left out', !str_contains($results, 'Head circumference') && !str_contains($results, 'Vital signs panel'));
+$check('results: says what the period leaves out', str_contains($results, 'results without a date, are not shown') && !str_contains($results, '2019-03-01'));
+$all = $reload(['all' => '1']);
+$check('results: all dates adds older and undated ones', str_contains($all, '<h1>Results') && str_contains($all, '2019-03-01')
+    && str_contains($all, 'Date not recorded') && !str_contains($all, 'Load all dates'));
+$check('results: refresh keeps all dates', str_contains($reload([]), '2019-03-01'));
+$check('results: a failed load is not an empty one', str_contains($http($faultsUrl . '&tab=results')['body'], 'A later page of results could not be loaded'));
+$check('source: shows a loaded record', str_contains($tab('tab=source&id=a1c-2')['body'], '&quot;value&quot;: 7.4'));
+$check('source: only this launch\'s records', str_contains($tab('tab=source&id=lab-1')['body'], 'not in the data loaded'));
 
 $wrong = $launch('pat-wrong');
 $check('refuses a different patient', $wrong['status'] === 502 && !str_contains($wrong['body'], 'pat-other') && !str_contains($wrong['body'], 'MRN-7'));

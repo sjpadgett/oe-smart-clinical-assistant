@@ -7,13 +7,21 @@ needs attention. It is read-only, uses no AI, and talks to OpenEMR only through 
 [project epic](https://github.com/sjpadgett/oe-smart-clinical-assistant/issues/1) for what it is
 and where it's going, and [docs/SPEC.md](docs/SPEC.md) for the version 1 specification.
 
-## What works now (step 1)
+## What works now (steps 1 and 2)
 
 - Launch from a patient's chart, or standalone with OpenEMR's patient picker
 - Locked to one patient per launch. Every record is checked against that patient
+- The **Results** tab: labs and vital signs by test and unit, with charts, the change since the last
+  value, and a link to each source record. It shows two years until you press **Load all dates**
 - The **Data** tab: which kinds of records loaded, and which failed, were incomplete or weren't allowed
 
-The Briefing, Timeline and Results tabs come next.
+The Briefing and Timeline tabs come next.
+
+### Known issue
+
+- **Closing OpenEMR's dialog with the X doesn't clear the patient in Firefox.** The page sends its close
+  request, but `close.php` answers 401, probably because Firefox leaves the session cookie out once the
+  frame is gone. The data then stays until the sign-in ends. Use the app's **Close** button first.
 
 ## Try it
 
@@ -33,8 +41,8 @@ There is nothing to build and no database.
 
 - Loaded records and the access token are kept in the server's PHP session files. They never go into
   a database, and the token never reaches the browser.
-- The app deletes them when you press **Close**, when you close OpenEMR's dialog, or at the next
-  request after the sign-in ends (about an hour). In a browser tab of its own, use **Close**: closing
+- The app deletes them when you press **Close**, when you close OpenEMR's dialog (see the known issue), or at
+  the next request after the sign-in ends (about an hour). In a browser tab of its own, use **Close**: closing
   the tab doesn't delete them. If the browser never comes back, PHP's own session cleanup deletes the file.
 - Set `session.save_path` to a folder that only the web server can read, and make sure PHP's session
   cleanup runs.

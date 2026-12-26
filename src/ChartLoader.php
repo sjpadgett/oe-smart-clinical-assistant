@@ -33,9 +33,10 @@ final class ChartLoader
     }
 
     /**
+     * @param bool $allDates search without a date limit, which also finds records that have no date
      * @throws PatientUnavailable when the patient can't be read, without which nothing is shown
      */
-    public function load(int $now): Chart
+    public function load(int $now, bool $allDates = false): Chart
     {
         $first = $this->get([
             'patient' => $this->base . '/Patient/' . rawurlencode($this->patientId),
@@ -57,7 +58,7 @@ final class ChartLoader
             } elseif ($access === Access::None) {
                 $sections[$key] = new Section(LoadStatus::NotAuthorized, problems: ['Permission was not given at sign-in.']);
             } else {
-                $urls[$key] = $this->base . '/' . $source->search($this->patientId, $now);
+                $urls[$key] = $this->base . '/' . $source->search($this->patientId, $now, $allDates);
                 $limited[$key] = $access === Access::Limited;
             }
         }
@@ -65,7 +66,7 @@ final class ChartLoader
         $ordered = [];
         foreach (Source::all() as $key => $source) {
             $ordered[$key] = $sections[$key]
-                ?? $this->section($source, $urls[$key], $responses[$key], $limited[$key], $source->since($now));
+                ?? $this->section($source, $urls[$key], $responses[$key], $limited[$key], $source->since($now, $allDates));
         }
 
         return new Chart($patient, $ordered, $now);

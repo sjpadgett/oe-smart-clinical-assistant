@@ -48,20 +48,37 @@ final class View
      * The bar that names the patient on every page. It is always shown, even when OpenEMR shows
      * its own banner: the app may be on another screen from the chart.
      */
-    public static function patientBar(Launch $launch, Chart $chart, DateTimeImmutable $now): string
+    public static function patientBar(Launch $launch, Chart $chart, DateTimeImmutable $now, string $tab): string
     {
         $patient = PatientHeader::from($chart->patient, $now);
-        $action = static fn(string $script, string $label): string => '<form method="post" action="' . $script . '">'
-            . '<input type="hidden" name="lid" value="' . h($launch->id) . '">'
-            . '<input type="hidden" name="csrf" value="' . h($launch->csrf) . '">'
-            . '<button type="submit">' . $label . '</button></form>';
+        $links = '';
+        foreach (['results' => 'Results', 'data' => 'Data'] as $key => $label) {
+            $links .= '<a href="index.php?' . h(http_build_query(['lid' => $launch->id, 'tab' => $key])) . '"'
+                . ($key === $tab ? ' aria-current="page"' : '') . '>' . $label . '</a>';
+        }
 
         return '<header class="patient"><div><strong class="name">' . h($patient->name) . '</strong> '
             . '<span>Born ' . h($patient->birthDate) . ' (' . h($patient->age) . ')</span> '
             . '<span>Sex: ' . h($patient->sex) . '</span> <span>MRN: ' . h($patient->recordNumber) . '</span></div>'
-            . '<div class="actions">' . $action('refresh.php', 'Refresh') . $action('close.php', 'Close') . '</div>'
+            . '<div class="actions">' . self::action($launch, 'refresh.php', 'Refresh', ['tab' => $tab])
+            . self::action($launch, 'close.php', 'Close') . '</div>'
             . '<p class="lock">Locked to this patient. To change patients, launch again from the chart.<br>'
-            . 'Data loaded ' . h(self::time($chart->loadedAt)) . '</p></header>';
+            . 'Data loaded ' . h(self::time($chart->loadedAt)) . '</p><nav>' . $links . '</nav></header>';
+    }
+
+    /**
+     * A button that posts to one of the app's pages.
+     *
+     * @param array<string, string> $fields
+     */
+    public static function action(Launch $launch, string $script, string $label, array $fields = []): string
+    {
+        $html = '<form method="post" action="' . h($script) . '">';
+        foreach (['lid' => $launch->id, 'csrf' => $launch->csrf] + $fields as $name => $value) {
+            $html .= '<input type="hidden" name="' . h($name) . '" value="' . h($value) . '">';
+        }
+
+        return $html . '<button type="submit">' . h($label) . '</button></form>';
     }
 
     public static function time(int $timestamp): string

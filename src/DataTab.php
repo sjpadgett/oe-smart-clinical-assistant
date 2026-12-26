@@ -38,6 +38,9 @@ final class DataTab
                 . '<td>' . h(implode(' ', $section->problems)) . '</td></tr>';
         }
 
-        return $html . '</tbody></table><p>Where a period starts with "Since", records without a date are not included. Check the chart for those.</p>';
+        $dated = array_filter($chart->sections, static fn(Section $section): bool => $section->since !== null);
+
+        return $html . '</tbody></table>' . ($dated === [] ? ''
+            : '<p>Where a period starts with "Since", records without a date are not included. Load all dates from Results to include them.</p>');
     }
 }

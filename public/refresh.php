@@ -25,5 +25,7 @@ $launch = Launch::find($_POST['lid'] ?? null);
 if ($launch === null || !is_string($_POST['csrf'] ?? null) || !hash_equals($launch->csrf, $_POST['csrf'])) {
     View::error(401, 'Session ended', 'Open the app again from the chart.');
 }
-LaunchStore::update($launch->id, ['chart' => null]);
-header('Location: index.php?' . http_build_query(['lid' => $launch->id]), true, 303);
+// Once all dates are asked for, later refreshes keep them.
+LaunchStore::update($launch->id, ['chart' => null, 'all_dates' => $launch->allDates || ($_POST['all'] ?? null) === '1']);
+$tab = ($_POST['tab'] ?? null) === 'results' ? 'results' : 'data';
+header('Location: index.php?' . http_build_query(['lid' => $launch->id, 'tab' => $tab]), true, 303);

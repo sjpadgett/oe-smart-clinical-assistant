@@ -56,15 +56,15 @@ final class Source
     }
 
     /** The first date searched, or null when the search has no date limit. */
-    public function since(int $now): ?string
+    public function since(int $now, bool $allDates = false): ?string
     {
-        return $this->dated ? (new DateTimeImmutable('@' . $now))->modify('-' . self::YEARS . ' years')->format('Y-m-d') : null;
+        return $this->dated && !$allDates ? (new DateTimeImmutable('@' . $now))->modify('-' . self::YEARS . ' years')->format('Y-m-d') : null;
     }
 
-    public function search(string $patientId, int $now): string
+    public function search(string $patientId, int $now, bool $allDates = false): string
     {
         $query = ['patient' => $patientId] + $this->query;
-        $since = $this->since($now);
+        $since = $this->since($now, $allDates);
         if ($since !== null) {
             $query['date'] = 'ge' . $since;
         }
