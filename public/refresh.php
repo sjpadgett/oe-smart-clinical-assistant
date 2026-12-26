@@ -27,5 +27,6 @@ if ($launch === null || !is_string($_POST['csrf'] ?? null) || !hash_equals($laun
 }
 // Once all dates are asked for, later refreshes keep them.
 LaunchStore::update($launch->id, ['chart' => null, 'all_dates' => $launch->allDates || ($_POST['all'] ?? null) === '1']);
-$tab = ($_POST['tab'] ?? null) === 'results' ? 'results' : 'data';
-header('Location: index.php?' . http_build_query(['lid' => $launch->id, 'tab' => $tab]), true, 303);
+// Back to the same tab, showing the same thing. index.php checks each value.
+$query = array_filter(array_intersect_key($_POST, ['tab' => 0, 'period' => 0, 'from' => 0]), is_string(...));
+header('Location: index.php?' . http_build_query(['lid' => $launch->id] + $query), true, 303);

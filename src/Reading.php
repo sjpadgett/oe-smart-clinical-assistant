@@ -15,10 +15,6 @@ declare(strict_types=1);
 
 namespace OpenEMR\ClinicalAssistant;
 
-use DateTimeImmutable;
-use DateTimeZone;
-use Exception;
-
 /**
  * Nothing here is worked out from the value: the flag, status and range are what the server sent.
  */
@@ -60,12 +56,12 @@ final class Reading
         if (self::value($observation) !== null) {
             $readings[] = self::read($observation, $observation);
         }
-        foreach (self::items($observation['component'] ?? null) as $component) {
+        foreach (Fhir::items($observation, 'component') as $component) {
             if (self::value($component) !== null) {
                 $readings[] = self::read($component, $observation);
             }
         }
-        if ($readings === [] && self::items($observation['hasMember'] ?? null) === []) {
+        if ($readings === [] && Fhir::items($observation, 'hasMember') === []) {
             $readings[] = self::read($observation, $observation);
         }
 
@@ -83,6 +79,12 @@ final class Reading
         return !$this->isVoid() && $this->flag !== '' && $this->flag !== 'N';
     }
 
+    /** Flagged beyond the lab's panic limits. */
+    public function isCritical(): bool
+    {
+        return !$this->isVoid() && array_intersect(explode(', ', $this->flag), ['HH', 'LL']) !== [];
+    }
+
     /** The value with its unit. */
     public function shown(): string
     {
@@ -98,18 +100,19 @@ final class Reading
         $concept = is_array($part['code'] ?? null) ? $part['code'] : [];
         $code = null;
         $name = '';
-        foreach (self::items($concept['coding'] ?? null) as $coding) {
-            if ($code === null && ($coding['system'] ?? null) === self::LOINC && self::text($coding, 'code') !== '') {
-                $code = self::text($coding, 'code');
-                $name = self::text($coding, 'display');
+        foreach (Fhir::items($concept, 'coding') as $coding) {
+            if ($code === null && ($coding['system'] ?? null) === self::LOINC && Fhir::text($coding, 'code') !== '') {
+                $code = Fhir::text($coding, 'code');
+                $name = Fhir::text($coding, 'display');
             }
         }
-        $name = $name !== '' ? $name : self::text($concept, 'text');
+        $name = Fhir::first($name, Fhir::concept($concept));
         [$value, $unit, $number] = self::value($part) ?? ['', '', null];
-        [$time, $date] = self::when($observation);
+        $period = $observation['effectivePeriod'] ?? null;
+        [$time, $date] = Fhir::when(Fhir::first(Fhir::text($observation, 'effectiveDateTime'), Fhir::text($period, 'end'), Fhir::text($period, 'start')));
 
         return new self(
-            self::text($observation, 'id'),
+            Fhir::text($observation, 'id'),
             $code,
             $name !== '' ? $name : ($code ?? 'Unnamed result'),
             $unit,
@@ -118,7 +121,7 @@ final class Reading
             $time,
             $date,
             self::flag($part),
-            self::text($observation, 'status'),
+            Fhir::text($observation, 'status'),
             self::range($part),
         );
     }
@@ -131,18 +134,18 @@ final class Reading
     {
         $quantity = $part['valueQuantity'] ?? null;
         if (is_array($quantity) && is_numeric($quantity['value'] ?? null)) {
-            $comparator = self::text($quantity, 'comparator');
-            $unit = self::text($quantity, 'unit');
+            $comparator = Fhir::text($quantity, 'comparator');
+            $unit = Fhir::text($quantity, 'unit');
 
             return [
                 $comparator . self::number((float)$quantity['value']),
-                $unit !== '' ? $unit : self::text($quantity, 'code'),
+                $unit !== '' ? $unit : Fhir::text($quantity, 'code'),
                 $comparator === '' ? (float)$quantity['value'] : null,
             ];
         }
-        $text = self::text($part, 'valueString');
+        $text = Fhir::text($part, 'valueString');
         if ($text === '' && is_array($part['valueCodeableConcept'] ?? null)) {
-            $text = self::concept($part['valueCodeableConcept']);
+            $text = Fhir::concept($part['valueCodeableConcept']);
         }
 
         return $text === '' ? null : [$text, '', null];
@@ -154,36 +157,13 @@ final class Reading
         return (string)round($number, 6);
     }
 
-    /**
-     * @param array<mixed> $observation
-     * @return array{int|null, string}
-     */
-    private static function when(array $observation): array
-    {
-        $period = is_array($observation['effectivePeriod'] ?? null) ? $observation['effectivePeriod'] : [];
-        $sent = self::text($observation, 'effectiveDateTime');
-        $sent = self::first($sent, self::text($period, 'end'), self::text($period, 'start'));
-        $zone = new DateTimeZone(Config::timezone());
-        $dateOnly = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $sent) === 1;
-        if (!$dateOnly && preg_match('/^\d{4}-\d{2}-\d{2}T/', $sent) !== 1) {
-            return [null, $sent];
-        }
-        try {
-            $time = (new DateTimeImmutable($sent, $zone))->setTimezone($zone);
-        } catch (Exception) {
-            return [null, $sent];
-        }
-
-        return [$time->getTimestamp(), $time->format($dateOnly ? 'Y-m-d' : 'Y-m-d H:i')];
-    }
-
     /** @param array<mixed> $part */
     private static function flag(array $part): string
     {
         $flags = [];
-        foreach (self::items($part['interpretation'] ?? null) as $interpretation) {
-            $coding = self::items($interpretation['coding'] ?? null)[0] ?? [];
-            $flags[] = self::first(self::text($coding, 'code'), self::concept($interpretation));
+        foreach (Fhir::items($part, 'interpretation') as $interpretation) {
+            $coding = Fhir::items($interpretation, 'coding')[0] ?? [];
+            $flags[] = Fhir::first(Fhir::text($coding, 'code'), Fhir::concept($interpretation));
         }
 
         return implode(', ', array_filter($flags, static fn(string $flag): bool => $flag !== ''));
@@ -192,9 +172,9 @@ final class Reading
     /** @param array<mixed> $part */
     private static function range(array $part): string
     {
-        $range = self::items($part['referenceRange'] ?? null)[0] ?? [];
-        if (self::text($range, 'text') !== '') {
-            return self::text($range, 'text');
+        $range = Fhir::items($part, 'referenceRange')[0] ?? [];
+        if (Fhir::text($range, 'text') !== '') {
+            return Fhir::text($range, 'text');
         }
         $limit = static fn(string $end): ?string => is_array($range[$end] ?? null) && is_numeric($range[$end]['value'] ?? null)
             ? self::number((float)$range[$end]['value']) : null;
@@ -206,37 +186,5 @@ final class Reading
             $high !== null => "{$high} or less",
             default => '',
         };
-    }
-
-    /** @param array<mixed> $concept */
-    private static function concept(array $concept): string
-    {
-        $coding = self::items($concept['coding'] ?? null)[0] ?? [];
-
-        return self::first(self::text($concept, 'text'), self::text($coding, 'display'), self::text($coding, 'code'));
-    }
-
-    /** The first that isn't empty. */
-    private static function first(string ...$texts): string
-    {
-        foreach ($texts as $text) {
-            if ($text !== '') {
-                return $text;
-            }
-        }
-
-        return '';
-    }
-
-    /** @param array<mixed> $data */
-    private static function text(array $data, string $key): string
-    {
-        return is_string($data[$key] ?? null) ? trim($data[$key]) : '';
-    }
-
-    /** @return list<array<mixed>> */
-    private static function items(mixed $list): array
-    {
-        return is_array($list) ? array_values(array_filter($list, is_array(...))) : [];
     }
 }

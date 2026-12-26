@@ -47,12 +47,14 @@ final class View
     /**
      * The bar that names the patient on every page. It is always shown, even when OpenEMR shows
      * its own banner: the app may be on another screen from the chart.
+     *
+     * @param array<string, string> $query what else the tab needs to show the same thing after Refresh
      */
-    public static function patientBar(Launch $launch, Chart $chart, DateTimeImmutable $now, string $tab): string
+    public static function patientBar(Launch $launch, Chart $chart, DateTimeImmutable $now, string $tab, array $query = []): string
     {
         $patient = PatientHeader::from($chart->patient, $now);
         $links = '';
-        foreach (['results' => 'Results', 'data' => 'Data'] as $key => $label) {
+        foreach (['briefing' => 'Briefing', 'results' => 'Results', 'data' => 'Data'] as $key => $label) {
             $links .= '<a href="index.php?' . h(http_build_query(['lid' => $launch->id, 'tab' => $key])) . '"'
                 . ($key === $tab ? ' aria-current="page"' : '') . '>' . $label . '</a>';
         }
@@ -60,7 +62,7 @@ final class View
         return '<header class="patient"><div><strong class="name">' . h($patient->name) . '</strong> '
             . '<span>Born ' . h($patient->birthDate) . ' (' . h($patient->age) . ')</span> '
             . '<span>Sex: ' . h($patient->sex) . '</span> <span>MRN: ' . h($patient->recordNumber) . '</span></div>'
-            . '<div class="actions">' . self::action($launch, 'refresh.php', 'Refresh', ['tab' => $tab])
+            . '<div class="actions">' . self::action($launch, 'refresh.php', 'Refresh', ['tab' => $tab] + $query)
             . self::action($launch, 'close.php', 'Close') . '</div>'
             . '<p class="lock">Locked to this patient. To change patients, launch again from the chart.<br>'
             . 'Data loaded ' . h(self::time($chart->loadedAt)) . '</p><nav>' . $links . '</nav></header>';
@@ -79,6 +81,23 @@ final class View
         }
 
         return $html . '<button type="submit">' . h($label) . '</button></form>';
+    }
+
+    /**
+     * @param list<string> $headings
+     * @param string $rows the body's rows, already escaped
+     */
+    public static function table(array $headings, string $rows): string
+    {
+        $cells = implode('', array_map(static fn(string $heading): string => '<th scope="col">' . h($heading) . '</th>', $headings));
+
+        return '<table><thead><tr>' . $cells . '</tr></thead><tbody>' . $rows . '</tbody></table>';
+    }
+
+    /** A link to the record a statement came from. */
+    public static function sourceLink(Launch $launch, string $id): string
+    {
+        return '<a href="index.php?' . h(http_build_query(['lid' => $launch->id, 'tab' => 'source', 'id' => $id])) . '">Source</a>';
     }
 
     public static function time(int $timestamp): string

@@ -87,6 +87,14 @@ final class Config
         return in_array($zone, timezone_identifiers_list(), true) ? $zone : date_default_timezone_get();
     }
 
+    /** How many days a referral may stay open before the Briefing raises it. */
+    public static function referralDays(): int
+    {
+        $days = self::all()['referral_days'] ?? null;
+
+        return is_int($days) && $days > 0 ? $days : 30;
+    }
+
     /** Where clients.json and access.log are kept. Must not be reachable from the web. */
     public static function dataDir(): string
     {

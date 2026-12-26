@@ -80,7 +80,12 @@ $http = static function (string $url, ?array $post = null, string $jar = 'one', 
 
     return $result;
 };
-$launch = static fn(string $patient, string $jar = 'one'): array => $http("{$app}/launch.php?" . http_build_query(['iss' => $issuer, 'launch' => $patient]), null, $jar);
+/** Launches, then opens the Data tab, which most checks here read. */
+$launch = static function (string $patient, string $jar = 'one') use ($http, $app, $issuer): array {
+    $page = $http("{$app}/launch.php?" . http_build_query(['iss' => $issuer, 'launch' => $patient]), null, $jar);
+
+    return $page['status'] === 200 ? $http($page['url'] . '&tab=data', null, $jar) : $page;
+};
 $row = static function (string $body, string $label): string {
     preg_match('~<tr[^>]*><th scope="row">' . preg_quote($label, '~') . '.*?</tr>~s', $body, $match);
 
@@ -173,6 +178,45 @@ $check('results: refresh keeps all dates', str_contains($reload([]), '2019-03-01
 $check('results: a failed load is not an empty one', str_contains($http($faultsUrl . '&tab=results')['body'], 'A later page of results could not be loaded'));
 $check('source: shows a loaded record', str_contains($tab('tab=source&id=a1c-2')['body'], '&quot;value&quot;: 7.4'));
 $check('source: only this launch\'s records', str_contains($tab('tab=source&id=lab-1')['body'], 'not in the data loaded'));
+
+$brief = $launch('pat-brief', 'three');
+$view = static fn(string $query): string => $http(str_replace('tab=data', $query, $brief['url']), null, 'three')['body'];
+$body = $view('tab=');
+$part = static function (string $body, string $heading): string {
+    preg_match('~<h2>' . preg_quote($heading, '~') . '</h2>(.*?)(?=<h2>|</main>)~s', $body, $match);
+
+    return $match[1] ?? '';
+};
+$has = static fn(string $html, string $name, string $mark): bool => str_contains($html, "<td>{$name} <span class=\"mark\">{$mark}<");
+$check('briefing: opens first', str_contains($body, '<h1>Briefing</h1>') && str_contains($body, 'aria-current="true">Since last encounter'));
+$check('briefing: last encounter, escaped', str_contains($part($body, 'Last encounter'), 'ambulatory: Follow &lt;up&gt;'));
+$review = $part($body, 'Items to review');
+$check('briefing: items name their rule and record', str_contains($review, 'Potassium 6.8 mmol/L, flagged HH')
+    && str_contains($review, 'R1: ') && str_contains($review, 'id=l-crit')
+    && str_contains($review, 'R3: ') && str_contains($review, 'R4: ') && !str_contains($review, 'Calcium'));
+$problems = $part($body, 'Active problems');
+$check('briefing: new problems are marked', $has($problems, 'Hypertension', 'new') && str_contains($problems, '<td>Asthma<'));
+$check('briefing: other problems are counted, not lost', str_contains($problems, '1 encounter diagnosis') && str_contains($problems, '1 not active'));
+$drugs = $part($body, 'Medications');
+$check('briefing: medication changes', $has($drugs, 'Lisinopril', 'new') && $has($drugs, 'Metformin', 'record modified')
+    && $has($drugs, 'Naproxen', 'stopped') && str_contains($drugs, '<td>Albuterol<'));
+$check('briefing: an end date is not "stopped"', preg_match('~may still be in use</h3>.*Prednisone~s', $drugs) === 1);
+$check('briefing: no allergies is not "no known allergies"', str_contains($part($body, 'Allergies'), 'None recorded')
+    && str_contains($part($body, 'Allergies'), 'Check the chart'));
+$labsPart = $part($body, 'Lab results in the period');
+$check('briefing: labs in the period, flagged first', strpos($labsPart, 'Potassium') < strpos($labsPart, 'Sodium') && !str_contains($labsPart, 'Calcium'));
+$check('briefing: a longer period adds the older result', str_contains($part($view('tab=briefing&period=365'), 'Items to review'), 'Calcium'));
+$check('briefing: a period older than the labs says so', str_contains($view('tab=briefing&period=custom&from=2010-01-01'), 'loaded only from'));
+$check('briefing: open referral, task and questionnaire', str_contains($part($body, 'Open referrals'), 'To: Dr. Heart')
+    && str_contains($part($body, 'Open tasks'), 'Call about results')
+    && str_contains($part($body, 'Questionnaires completed in the period'), 'PHQ-9'));
+preg_match('/name="csrf" value="([^"]+)"/', $brief['body'], $briefCsrf);
+parse_str((string)parse_url($brief['url'], PHP_URL_QUERY), $briefQuery);
+$fields = ['lid' => $briefQuery['lid'], 'csrf' => $briefCsrf[1], 'tab' => 'briefing', 'period' => '365'];
+$check('briefing: refresh keeps the period', str_contains($http("{$app}/refresh.php", $fields, 'three')['body'], 'aria-current="true">1 year'));
+$faulty = $http(str_replace('tab=data', 'tab=briefing', $faultsUrl))['body'];
+$check('briefing: what failed is an item and never "none"', substr_count($part($faulty, 'Items to review'), 'R5: ') === 9 && !str_contains($part($faulty, 'Allergies'), 'None')
+    && str_contains($faulty, 'encounters did not fully load'));
 
 $wrong = $launch('pat-wrong');
 $check('refuses a different patient', $wrong['status'] === 502 && !str_contains($wrong['body'], 'pat-other') && !str_contains($wrong['body'], 'MRN-7'));

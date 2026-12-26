@@ -11,11 +11,14 @@ and where it's going, and [docs/SPEC.md](docs/SPEC.md) for the version 1 specifi
 
 - Launch from a patient's chart, or standalone with OpenEMR's patient picker
 - Locked to one patient per launch. Every record is checked against that patient
+- The **Briefing** tab: what changed since the last encounter, or in a period you choose. **Items to review**
+  lists flagged labs, referrals open too long (30 days unless you change `referral_days`), overdue tasks and
+  records that didn't load. Each item names its rule and links to its record
 - The **Results** tab: labs and vital signs by test and unit, with charts, the change since the last
   value, and a link to each source record. It shows two years until you press **Load all dates**
 - The **Data** tab: which kinds of records loaded, and which failed, were incomplete or weren't allowed
 
-The Briefing and Timeline tabs come next.
+The Timeline tab comes next.
 
 ### Known issue
 

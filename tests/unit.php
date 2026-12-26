@@ -15,11 +15,23 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/src/bootstrap.php';
 
+// Dates are shown in the configured zone.
+$config = (string)tempnam(sys_get_temp_dir(), 'ca-');
+file_put_contents($config, "<?php return ['app_url' => 'http://localhost', 'timezone' => 'America/New_York'];");
+putenv("CA_CONFIG={$config}");
+register_shutdown_function(static fn(): bool => unlink($config));
+
 use OpenEMR\ClinicalAssistant\Access;
+use OpenEMR\ClinicalAssistant\Chart;
+use OpenEMR\ClinicalAssistant\Entry;
+use OpenEMR\ClinicalAssistant\Fhir;
 use OpenEMR\ClinicalAssistant\Launch;
 use OpenEMR\ClinicalAssistant\LoadStatus;
 use OpenEMR\ClinicalAssistant\PatientGuard;
 use OpenEMR\ClinicalAssistant\PatientHeader;
+use OpenEMR\ClinicalAssistant\Period;
+use OpenEMR\ClinicalAssistant\ReviewItem;
+use OpenEMR\ClinicalAssistant\ReviewRules;
 use OpenEMR\ClinicalAssistant\Scopes;
 use OpenEMR\ClinicalAssistant\Section;
 use OpenEMR\ClinicalAssistant\Source;
@@ -81,6 +93,67 @@ $check('header: never shows an SSN', $header(['identifier' => [['type' => ['codi
 $check('launch: no patient', Launch::fromToken(['access_token' => 'x'], '', $now) === null);
 $check('launch: patient that is not an id', Launch::fromToken(['access_token' => 'x', 'patient' => '../Patient'], '', $now) === null);
 $check('launch: scope defaults to what was asked', (Launch::fromToken(['access_token' => 'x', 'patient' => 'p1'], 'a b', $now)['scope'] ?? '') === 'a b');
+
+$check('date: shown in the configured zone', Fhir::when('2026-12-01T02:30:00+00:00')[1] === '2026-11-30 21:30');
+$check('date: a midnight is a date without a time', Fhir::when('2026-12-01T05:00:00+00:00')[1] === '2026-12-01');
+$check('date: a partial date is shown, not placed', Fhir::when('2026-12') === [null, '2026-12']);
+$unknown = ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/data-absent-reason', 'code' => 'unknown', 'display' => 'Unknown']]];
+$check('concept: an unknown code is not a name', Fhir::concept($unknown) === '');
+
+$today = new DateTimeImmutable('2026-12-26 12:00', new DateTimeZone('America/New_York'));
+/** @param array<string, list<array<mixed>>|Section> $records kinds not given loaded and were empty */
+$chart = static function (array $records) use ($sources, $now): Chart {
+    $sections = [];
+    foreach (array_keys($sources) as $key) {
+        $given = $records[$key] ?? [];
+        $sections[$key] = $given instanceof Section ? $given : new Section(LoadStatus::Loaded, $given);
+    }
+
+    return new Chart([], $sections, $now);
+};
+$visit = static fn(string $id, string $date): array => ['id' => $id, 'period' => ['start' => $date]];
+$visits = $chart(['encounters' => [$visit('e1', '2026-10-01T14:00:00+00:00'), $visit('e2', '2026-11-01T14:00:00+00:00'), $visit('e3', '2026-12-26T14:00:00+00:00')]]);
+$period = static fn(string $choice, string $from = '', ?Chart $of = null, ?string $open = null): Period => Period::choose($choice, $from, $of ?? $visits, $open, $today);
+$check('period: the last encounter is before today', $period('')->lastEncounter?->recordId === 'e2');
+$check('period: or before the one open in the chart', $period('', '', null, 'e2')->lastEncounter?->recordId === 'e1');
+$check('period: starts at the last encounter', $period('encounter')->start === strtotime('2026-11-01T14:00:00Z'));
+$check('period: days', $period('30')->start === strtotime('2026-11-26T05:00:00Z') && $period('30')->lastEncounter?->recordId === 'e2');
+$check('period: custom', $period('custom', '2026-05-01')->start === strtotime('2026-05-01T04:00:00Z'));
+foreach (['2026-02-31', '2027-01-01', 'x'] as $bad) {
+    $check("period: refuses {$bad} and says so", $period('custom', $bad)->choice === 'encounter' && str_contains($period('custom', $bad)->note, 'can\'t be used'));
+}
+$check('period: no encounter falls back and says so', $period('', '', $chart([]))->choice === '90' && str_contains($period('', '', $chart([]))->note, 'No earlier encounter'));
+$check('period: a failed load is not "no encounter"', str_contains($period('', '', $chart(['encounters' => new Section(LoadStatus::Failed)]))->note, 'did not fully load'));
+
+$lab = static fn(string $id, string $flag, string $date, string $status = 'final'): array => ['id' => $id, 'status' => $status, 'code' => ['text' => $id],
+    'valueQuantity' => ['value' => 1, 'unit' => 'x'], 'interpretation' => [['coding' => [['code' => $flag]]]]] + ($date === '' ? [] : ['effectiveDateTime' => $date]);
+$task = static fn(string $id, string $status, string $due): array => ['id' => $id, 'status' => $status, 'description' => $id, 'restriction' => ['period' => ['end' => $due]]];
+$referral = static fn(string $id, string $status, string $date): array => ['id' => $id, 'status' => $status, 'authoredOn' => $date];
+$busy = $chart([
+    'labs' => [$lab('normal', 'N', '2026-12-01'), $lab('high', 'H', '2026-12-02'), $lab('low', 'L', '2026-12-04'), $lab('panic', 'HH', '2026-12-01'),
+        $lab('early', 'LL', '2026-01-01'), $lab('void', 'HH', '2026-12-05', 'entered-in-error'), $lab('undated', 'H', '')],
+    'referrals' => [$referral('r-31', 'active', '2026-11-25'), $referral('r-30', 'active', '2026-11-26'),
+        $referral('r-done', 'completed', '2026-01-01'), $referral('r-undated', 'active', '')],
+    'tasks' => [$task('t-late', 'in-progress', '2026-12-25'), $task('t-today', 'requested', '2026-12-26'), $task('t-done', 'completed', '2026-01-01')],
+    'allergies' => new Section(LoadStatus::NotAuthorized),
+]);
+$items = ReviewRules::items($busy, $period('30'), $today, 30);
+$check('rules: raise these, in this order', array_map(static fn(ReviewItem $item): ?string => $item->recordId, $items) === ['panic', 'low', 'high', 'r-31', 't-late', null]);
+$check('rules: levels', array_column($items, 'level') === ['High', 'Medium', 'Medium', 'Medium', 'Medium', 'Info']);
+$check('rules: a referral says only what is recorded', str_contains($items[3]->text, 'No reply or completion is recorded in OpenEMR.'));
+$check('rules: missing data names the kind', str_contains($items[5]->text, 'Allergies: Not authorized'));
+$check('rules: undated records they could not judge are named', count(ReviewRules::unchecked($busy)) === 2);
+$check('rules: a quiet chart raises nothing', ReviewRules::items($chart([]), $period('30'), $today, 30) === [] && ReviewRules::unchecked($chart([])) === []);
+
+$entry = static fn(string $source, array $record): Entry => Entry::all($chart([$source => [$record]]), $source)[0];
+$allergy = $entry('allergies', ['text' => ['div' => "<div xmlns='http://www.w3.org/1999/xhtml'>Bee &amp; wasp stings</div>"],
+    'code' => $unknown]);
+$check('entry: an uncoded allergy keeps its own title', $allergy->name === 'Bee & wasp stings');
+$coded = $entry('allergies', ['text' => ['div' => '<div>PCN</div>'], 'code' => ['coding' => [['system' => 'x', 'code' => '1', 'display' => 'Penicillin']]]]);
+$check('entry: a coded one shows both names', $coded->name === 'Penicillin' && str_contains($coded->detail, 'Recorded as: PCN'));
+$modified = static fn(string $at): ?int => $entry('medications', ['meta' => ['lastUpdated' => $at]])->updated;
+$check('entry: the time of the request is not a modified date', $modified('2026-12-26T12:00:01+00:00') === null && $modified('2026-12-20T12:00:00+00:00') !== null);
+$check('entry: a refuted problem is void', $entry('conditions', ['verificationStatus' => ['coding' => [['code' => 'refuted']]]])->isVoid());
 
 echo $failures === 0 ? "All passed\n" : "{$failures} failed\n";
 exit($failures === 0 ? 0 : 1);

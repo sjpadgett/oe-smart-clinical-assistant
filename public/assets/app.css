@@ -30,6 +30,15 @@ nav { flex-basis: 100%; display: flex; gap: 1.25rem; }
 nav a { padding: .15rem 0; color: #1f5f99; text-decoration: none; border-bottom: 3px solid transparent; }
 nav a:hover, nav a[aria-current] { border-color: #1f5f99; }
 nav a[aria-current] { color: #1b2733; font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.choices a { color: #1f5f99; }
+.choices a[aria-current] { color: #1b2733; font-weight: 600; text-decoration: none; }
+.choices form { display: flex; gap: .5rem; align-items: center; margin: 0; }
+input { font: inherit; padding: .2rem .4rem; border: 1px solid #8494a3; border-radius: 4px; }
+.level, .mark { padding: 0 .4rem; border: 1px solid #8494a3; border-radius: 3px; font-size: .85rem; font-weight: 600; }
+.level.high { color: #fff; background: #a3271b; border-color: #a3271b; }
+.level.medium { color: #6b3a00; background: #fff0cc; border-color: #b26a00; }
+.mark { color: #1f5f99; background: #eaf2f9; border-color: #1f5f99; }
 h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
 h3 { font-size: 1rem; margin: 0; }
 h3 .type { display: inline; margin-left: .5rem; }

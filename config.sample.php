@@ -25,6 +25,9 @@ return [
     // For the times shown on the page, for example 'America/New_York'. Empty uses PHP's setting.
     'timezone' => '',
 
+    // Days a referral may stay open before the Briefing lists it for review.
+    'referral_days' => 30,
+
     // Where credentials and the access log are kept. Empty uses var/. Never put it under public/.
     'data_dir' => '',
 ];

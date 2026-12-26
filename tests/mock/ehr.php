@@ -128,6 +128,46 @@ if ($patient === 'pat-trends' && $type === 'Observation') {
     $send($bundle(isset($_GET['date']) ? $labs : [...$labs, $a1c('a1c-1', 8.8, '2019-03-01T12:00:00+00:00', $flag('HH')),
         $make('undated', ['code' => $coding('4548-4', 'Hemoglobin A1c'), 'valueQuantity' => ['value' => 9.9, 'unit' => '%']])]));
 }
+if ($patient === 'pat-brief') {
+    $ago = static fn(int $days): string => gmdate('Y-m-d\TH:i:sP', time() - $days * 86400);
+    $make = static fn(string $id, array $fields): array => ['resource' => $record($id, $patient)['resource'] + $fields];
+    $named = static fn(string $name): array => ['coding' => [['system' => 'http://example.org', 'code' => 'c', 'display' => $name]]];
+    $state = static fn(string $code): array => ['clinicalStatus' => ['coding' => [['code' => $code]]]];
+    $kind = static fn(string $code): array => ['category' => [['coding' => [['code' => $code]], 'text' => $code]]];
+    $drug = static fn(string $id, string $name, string $status, int $added, int $modified): array => $make($id, ['status' => $status, 'authoredOn' => $ago($added),
+        'medicationCodeableConcept' => $named($name), 'meta' => ['lastUpdated' => $ago($modified)]]);
+    $lab = static fn(string $id, string $name, string $flag, int $days): array => $make($id, ['status' => 'final', 'code' => $named($name), 'effectiveDateTime' => $ago($days),
+        'valueQuantity' => ['value' => 6.8, 'unit' => 'mmol/L'], 'interpretation' => [['coding' => [['code' => $flag]]]]]);
+    $send($bundle(match ($type) {
+        'Encounter' => [
+            $make('enc-1', ['status' => 'finished', 'class' => ['display' => 'ambulatory'], 'period' => ['start' => $ago(60)], 'reasonCode' => [['text' => 'Follow <up>']]]),
+            $make('enc-2', ['status' => 'finished', 'class' => ['display' => 'ambulatory'], 'period' => ['start' => $ago(200)]]),
+        ],
+        'Condition' => [
+            $make('c-new', $state('active') + $kind('problem-list-item') + ['code' => $named('Hypertension'), 'recordedDate' => $ago(10)]),
+            $make('c-old', $state('active') + $kind('problem-list-item') + ['code' => $named('Asthma'), 'recordedDate' => $ago(900)]),
+            $make('c-gone', $state('resolved') + $kind('problem-list-item') + ['code' => $named('Bronchitis')]),
+            $make('c-visit', $state('active') + $kind('encounter-diagnosis') + ['code' => $named('Sprain'), 'recordedDate' => $ago(60)]),
+        ],
+        'MedicationRequest' => [
+            $drug('m-new', 'Lisinopril', 'active', 5, 5), $drug('m-same', 'Albuterol', 'active', 400, 400), $drug('m-mod', 'Metformin', 'active', 400, 8),
+            $drug('m-stop', 'Naproxen', 'stopped', 400, 7), $drug('m-old', 'Amoxicillin', 'stopped', 800, 700), $drug('m-end', 'Prednisone', 'completed', 20, 20),
+        ],
+        'Observation' => str_ends_with((string)($_GET['category'] ?? ''), 'laboratory')
+            ? [$lab('l-ok', 'Sodium', 'N', 3), $lab('l-crit', 'Potassium', 'HH', 4), $lab('l-before', 'Calcium', 'LL', 90)] : [],
+        'DiagnosticReport' => [$make('dr-1', ['status' => 'final', 'code' => $named('Metabolic panel'), 'effectiveDateTime' => $ago(4)] + $kind('LAB'))],
+        'ServiceRequest' => [$make('r-open', ['status' => 'active', 'code' => $named('Cardiology consult'), 'authoredOn' => $ago(45),
+            'performer' => [['display' => 'Dr. Heart']]])],
+        'Task' => [$make('t-late', ['status' => 'requested', 'description' => 'Call about results', 'authoredOn' => $ago(20), 'restriction' => ['period' => ['end' => $ago(3)]]])],
+        'QuestionnaireResponse' => [
+            $make('q-in', ['status' => 'completed', 'authored' => $ago(2), '_questionnaire' => ['extension' => [
+                ['url' => 'http://hl7.org/fhir/StructureDefinition/display', 'valueString' => 'PHQ-9'],
+            ]]]),
+            $make('q-undated', ['status' => 'completed']),
+        ],
+        default => [],
+    }));
+}
 if ($type === 'Task') {
     // Two pages, the second given as a query-only link.
     $send(isset($_GET['page']) ? $bundle([$record('t-2', $patient)]) : $bundle([$record('t-1', $patient)], '?page=2'));

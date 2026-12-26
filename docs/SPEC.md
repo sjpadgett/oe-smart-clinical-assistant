@@ -46,7 +46,13 @@ Period: **since last encounter** (default), 30 days, 90 days, 1 year, custom.
 - Questionnaires completed in the period
 
 "Last encounter" is the most recent one before the encounter passed at launch. If none was passed, it
-is the most recent one before today. The header of the section states the date used.
+is the most recent one before today. The header of the section states the date used. With no earlier
+encounter, or when encounters didn't fully load, the tab shows 90 days and says why.
+
+- Encounter diagnoses aren't listed as problems. They are counted, and listed in the Timeline.
+- Undated flagged labs and undated open referrals can't be judged by R1 to R3, so they are counted under
+  the items instead.
+- With no allergy recorded, the tab says that OpenEMR doesn't send whether "no known allergies" was confirmed.
 
 ### 3.2 Timeline
 Encounters, lab reports, prescriptions, problems, referrals and questionnaires, newest first, with a
@@ -152,7 +158,12 @@ Standalone launch replaces `launch` with `launch/patient`.
   supplied by the API", not "no range".
 - **Encounter status:** every encounter is sent as `finished`, so the app does not show encounter status.
 - **Medication changes:** "modified" means the record changed, and may not mean a dose change. The
-  app says "record modified".
+  app says "record modified". When there is no modified date OpenEMR sends the time of the request, so a
+  date within a minute of loading is ignored.
+- **Medication end dates:** OpenEMR sends `completed` for an active medication with any end date, even a
+  future one, and doesn't send the date. The app lists these apart, as "may still be in use".
+- **Allergy names:** an allergy without a code has its name only in the narrative, so the app reads it there.
+- **Allergy dates:** OpenEMR sends none, so allergies are never marked new.
 
 ## 7. Design
 

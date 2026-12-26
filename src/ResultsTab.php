@@ -65,7 +65,7 @@ final class ResultsTab
                 . '<td>' . self::flag($reading) . '</td>'
                 . ($lab ? '<td>' . h($reading->range !== '' ? $reading->range : 'Not supplied by the API') . '</td>' : '')
                 . '<td>' . h($reading->status !== '' ? $reading->status : 'not sent') . '</td>'
-                . '<td><a href="index.php?' . h(http_build_query(['lid' => $launch->id, 'tab' => 'source', 'id' => $reading->recordId])) . '">Source</a></td></tr>';
+                . '<td>' . View::sourceLink($launch, $reading->recordId) . '</td></tr>';
         }
         $table = '<table><thead><tr><th scope="col">' . ($lab ? 'Reported' : 'Date') . '</th><th scope="col">Value</th><th scope="col">Flag</th>'
             . ($lab ? '<th scope="col">Range</th>' : '') . '<th scope="col">Status</th><th scope="col">Record</th></tr></thead><tbody>' . $rows . '</tbody></table>';
@@ -79,7 +79,7 @@ final class ResultsTab
             . '</section>';
     }
 
-    private static function flag(Reading $reading): string
+    public static function flag(Reading $reading): string
     {
         return $reading->flag === '' ? '' : '<span' . ($reading->isFlagged() ? ' class="flagged"' : '') . '>' . h($reading->flag) . '</span>';
     }

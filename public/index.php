@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The patient's page. Results shows labs and vital signs, Data what loaded and what didn't.
+ * The patient's page. One tab at a time, all from the records loaded once.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -16,6 +16,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 use OpenEMR\ClinicalAssistant\AccessLog;
+use OpenEMR\ClinicalAssistant\BriefingTab;
 use OpenEMR\ClinicalAssistant\ChartLoader;
 use OpenEMR\ClinicalAssistant\Config;
 use OpenEMR\ClinicalAssistant\DataTab;
@@ -23,6 +24,7 @@ use OpenEMR\ClinicalAssistant\Http;
 use OpenEMR\ClinicalAssistant\Launch;
 use OpenEMR\ClinicalAssistant\LaunchStore;
 use OpenEMR\ClinicalAssistant\PatientUnavailable;
+use OpenEMR\ClinicalAssistant\Period;
 use OpenEMR\ClinicalAssistant\ResultsTab;
 use OpenEMR\ClinicalAssistant\Session;
 use OpenEMR\ClinicalAssistant\SourceTab;
@@ -57,12 +59,21 @@ if ($chart === null) {
 // Reload when the sign-in ends, which replaces the patient's data with the message above.
 header('Refresh: ' . max(1, $launch->expiresAt - time() + 1));
 $now = (new DateTimeImmutable())->setTimezone(new DateTimeZone(Config::timezone()));
-$tab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'data';
+$asked = static fn(string $name): string => is_string($_GET[$name] ?? null) ? $_GET[$name] : '';
+$tab = in_array($asked('tab'), ['results', 'data', 'source'], true) ? $asked('tab') : 'briefing';
+$query = $tab === 'briefing' ? array_filter(['period' => $asked('period'), 'from' => $asked('from')], static fn(string $value): bool => $value !== '') : [];
 [$title, $content] = match ($tab) {
     'results' => ['Results', ResultsTab::render($chart, $launch)],
-    'source' => ['Source record', SourceTab::render($chart, is_string($_GET['id'] ?? null) ? $_GET['id'] : '')],
-    default => ['Data', DataTab::render($chart)],
+    'source' => ['Source record', SourceTab::render($chart, $asked('id'))],
+    'data' => ['Data', DataTab::render($chart)],
+    default => ['Briefing', BriefingTab::render(
+        $chart,
+        $launch,
+        Period::choose($asked('period'), $asked('from'), $chart, $launch->encounterId, $now),
+        $now,
+        Config::referralDays()
+    )],
 };
 View::header($title);
-echo View::patientBar($launch, $chart, $now, $tab) . '<main>' . $content . '</main>';
+echo View::patientBar($launch, $chart, $now, $tab, $query) . '<main>' . $content . '</main>';
 View::footer();
