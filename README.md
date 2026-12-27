@@ -33,12 +33,13 @@ There is nothing to build and no database.
 
 1. Copy `config.sample.php` to `config.php` and set `app_url` to the public address of `public/`.
    Serve only `public/`.
-2. Register with your OpenEMR:
+2. Register with your OpenEMR. `--iss` is OpenEMR's address, not the app's:
    ```
-   php bin/register.php --iss=https://localhost/openemr/apis/default/fhir
+   php bin/register.php --iss=https://ehr.example.org/apis/default/fhir
    ```
 3. In OpenEMR, open **Admin > System > API Clients** and enable **OpenEMR Clinical Assistant**.
-4. Open a patient. In the **SMART Enabled Apps** card, press **Launch**.
+4. Open a patient. In the **SMART Enabled Apps** card, press **Launch**. The [usage guide](docs/USAGE.md) explains
+   each tab.
 
 Before anyone else uses it, follow the [install guide](docs/INSTALL.md): session files, permissions and
 large charts need settings of their own.

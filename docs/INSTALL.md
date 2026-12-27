@@ -20,6 +20,9 @@ In OpenEMR, open **Admin > Config > Connectors** and check:
 **HTTPS is required.** OpenEMR shows the app in a frame. When the app is on another site, browsers keep its
 cookie only over HTTPS, and without the cookie every sign-in fails.
 
+**Put the app on OpenEMR's own address if you can**, such as `https://ehr.example.org/clinical-assistant`. On
+another site its cookie is a third-party one, and a browser set to block those stops every sign-in, even over HTTPS.
+
 ## 2. Copy the files
 
 Put the project somewhere the web server can read, and serve **only `public/`**. The `.htaccess` files refuse
@@ -84,10 +87,20 @@ Run this as the web server's user. The credentials file can be read only by the 
 sudo -u www-data php bin/register.php --iss=https://ehr.example.org/apis/default/fhir
 ```
 
-`default` is the OpenEMR site's name. Then in OpenEMR open **Admin > System > API Clients**, check that the
-redirect address is yours, and enable **OpenEMR Clinical Assistant**.
+`--iss` is **OpenEMR's** address, not the app's; the app's own address is `app_url` in `config.php`. `default` is
+the OpenEMR site's name. On Windows, run `php bin\register.php --iss=...` in the project folder.
 
-If `app_url` changes later, register again with `--force`, enable the new client and disable the old one.
+The app keeps the credentials in `var/clients.json`, one entry for each OpenEMR it is registered with.
+
+Then in OpenEMR open **Admin > System > API Clients**, check that the redirect address is yours, and enable
+**OpenEMR Clinical Assistant**.
+
+If `app_url` changes, or the client is deleted in OpenEMR, register again with `--force`. That makes a new client
+and replaces the saved credentials, so the app stops working until you enable the new client. Disable the old one.
+
+**Trying it on one computer:** `app_url` can be a `https://localhost/...` address even when OpenEMR is elsewhere.
+OpenEMR never connects to the app; your browser does, and the app calls OpenEMR. It works only from a browser on that
+computer.
 
 ## 5. Who can see what
 
@@ -114,7 +127,7 @@ roles:
 
 ## 6. Check it
 
-1. Open a test patient and press **Launch** in the **SMART Enabled Apps** card.
+1. Open a test patient and press **Launch** in the **SMART Enabled Apps** card. If the card is folded, click its title.
 2. The app opens on **Briefing**, with that patient's name at the top.
 3. **Data** shows **Loaded** for each kind of record the user may see.
 4. Compare a few values and dates with the chart.
@@ -151,3 +164,16 @@ for further pages after a minute. It labels what is missing.
 | "The page could not be shown" | PHP's memory or time limit. See step 7 |
 | Lab results without a report in the Timeline | The order wasn't saved as a laboratory test. OpenEMR then sends no report |
 | In Firefox, the patient is still stored after closing with the X | A known issue. Use **Close** |
+
+## 8. If it doesn't open
+
+| You see | Cause and fix |
+|---|---|
+| **No SMART configuration at ...** when registering | `--iss` isn't OpenEMR's FHIR address, or this computer can't reach it. Open the address with `/.well-known/smart-configuration` added |
+| **Already registered** | Nothing to do, unless you want a new client: then add `--force` |
+| The app isn't in the card | The client isn't enabled in **Admin > System > API Clients** |
+| **This app can't open here** | `var/clients.json` has no entry for this OpenEMR, or was deleted. Register again |
+| **Sign-in not recognized**, every time | The browser didn't return the app's cookie. Use HTTPS, put the app on OpenEMR's own address, or allow third-party cookies for the app |
+| A blank frame | The browser doesn't trust the app's certificate. Open the app's address in a tab of its own to see the warning |
+
+To use the app, see the [usage guide](USAGE.md).
