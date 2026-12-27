@@ -91,7 +91,7 @@ If `app_url` changes later, register again with `--force`, enable the new client
 
 ## 5. Who can see what
 
-The app asks for read-only access and shows only what OpenEMR allows the signed-in user. In OpenEMR's standard
+The app asks for read-only access and shows only what OpenEMR's FHIR API allows the signed-in user. In OpenEMR's standard
 roles:
 
 | Role | What the app shows |
@@ -103,8 +103,14 @@ roles:
 - Encounters need **Authorize - any encounters**; the other clinical records need **Medical/History**; and nothing
   opens without **Demographics**. Change roles in **Admin > ACL**.
 - What a user may not see is labelled **Not authorized**. It is never shown as "none recorded".
-- **Sensitive encounters:** OpenEMR's FHIR encounter search doesn't appear to check an encounter's sensitivity, so a user who
-  may read any encounter could see ones marked high here. Check this before use if your clinic relies on it.
+- **Sensitive encounters are not hidden.** OpenEMR's FHIR API doesn't check an encounter's sensitivity. Users who
+  can't open an encounter marked **high** in OpenEMR can still see data from it here:
+  - Clinicians: its lab results, vital signs and lab reports
+  - Accounting: the encounter itself, with the reason for the visit
+
+  FHIR doesn't say which encounters are sensitive, so the app can't hide or label them. Any other app that signs in as
+  these users gets the same data. OpenEMR offers an enabled app to every user, not to chosen roles, so **if your clinic
+  relies on sensitivity, don't enable the app** until OpenEMR is fixed. The work is discussed in [openemr/openemr#15982](https://github.com/openemr/openemr/issues/15982).
 
 ## 6. Check it
 
